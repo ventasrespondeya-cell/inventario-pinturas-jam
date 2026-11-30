@@ -507,6 +507,7 @@ export default function OperationsPage() {
     const keys = new Set(rows.flatMap((r) => Object.keys(r)))
     if (section === 'Cuentas') return (accountView === 'receivable' ? ['customer_id','currency','original_amount','paidAmount','balance','status','due_date'] : ['supplier_id','currency','original_amount','paidAmount','balance','status','created_at']).filter(k => keys.has(k))
     const preferred: Record<Section, string[]> = {
+      Inicio: [],
       Inventario: ['name','presentation','color','sale_price','quantity','stock_status','actions'],
       Compras: ['document_number','document_date','currency','status','total','created_at'],
       Cotizaciones: ['quote_number','quote_date','currency','status','total','valid_until','actions'],
