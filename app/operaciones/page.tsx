@@ -147,12 +147,17 @@ export default function OperationsPage() {
     if (!user || !categoriesLoaded) return
     let mounted = true
     const ensureDefaultCategories = async () => {
-      const existing = new Set(categories.map((category) => String(category.name ?? '').trim().toLocaleLowerCase('es')))
-      const missing = fixedCategoryNames.filter((name) => !existing.has(name.toLocaleLowerCase('es')))
-      if (!missing.length) return
+      const byName = new Map(categories.map((category) => [String(category.name ?? '').trim().toLocaleLowerCase('es'), category]))
+      const missing = fixedCategoryNames.filter((name) => !byName.has(name.toLocaleLowerCase('es')))
+      const inactive = fixedCategoryNames.map((name) => byName.get(name.toLocaleLowerCase('es'))).filter((category): category is Row => Boolean(category && category.active === false))
+      if (!missing.length && !inactive.length) return
       for (const name of missing) {
         const saved = await catalog.saveCategory(name, { userId: user.id })
         if (!saved.ok && mounted) setMessage(saved.error.message)
+      }
+      for (const category of inactive) {
+        const activated = await catalog.setCategoryActive(String(category.id), true, { userId: user.id })
+        if (!activated.ok && mounted) setMessage(activated.error.message)
       }
       const refreshed = await catalog.listCategories(true)
       if (mounted && refreshed.ok) setCategories(refreshed.data as Row[])
@@ -227,7 +232,8 @@ export default function OperationsPage() {
       if (section === 'Ventas') {
         const sales = await commercial.listSales()
         if (!sales.ok) throw new Error(sales.error.message)
-        setRows(sales.data as Row[])
+        const salesRows = sales.data as Row[]
+        setRows(search.trim() ? salesRows.filter((row) => Object.values(row).some((value) => String(value ?? '').toLowerCase().includes(search.trim().toLowerCase()))) : salesRows)
         return
       }
       if (section === 'Resumen del negocio') {
@@ -273,7 +279,8 @@ export default function OperationsPage() {
         }
         if (!result) throw new Error('No se pudo preparar la consulta.')
         if (!result.ok) throw new Error(result.error.message)
-        setRows(Array.isArray(result.data) ? result.data as Row[] : result.data ? [result.data as Row] : [])
+        const listedRows = Array.isArray(result.data) ? result.data as Row[] : result.data ? [result.data as Row] : []
+        setRows(search.trim() ? listedRows.filter((row) => Object.values(row).some((value) => String(value ?? '').toLowerCase().includes(search.trim().toLowerCase()))) : listedRows)
       }
     } catch (e) { setRows([]); setMessage(errorText(e)) }
     finally { setBusy(false) }
@@ -591,7 +598,7 @@ export default function OperationsPage() {
   }, [reportSales])
   const sumCurrency = (items: Row[], field: string, currency: string) => items.filter(x => String(x.currency ?? '') === currency).reduce((sum,x) => sum + Number(x[field] ?? 0),0)
   const presentationOptions = useMemo(() => [...new Set(inventoryRows.map((r) => String(r.presentation ?? '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')), [inventoryRows])
-  const categoryTabs = useMemo(() => fixedCategoryNames.map((name) => categories.find((category) => String(category.name ?? '').trim().toLocaleLowerCase('es') === name.toLocaleLowerCase('es'))).filter((category): category is Row => Boolean(category)), [categories])
+  const categoryTabs = useMemo(() => fixedCategoryNames.map((name) => categories.find((category) => category.active !== false && String(category.name ?? '').trim().toLocaleLowerCase('es') === name.toLocaleLowerCase('es'))).filter((category): category is Row => Boolean(category)), [categories])
   const visibleRows = useMemo(() => {
     if (section !== 'Inventario') return rows
     let filtered = inventoryRows
