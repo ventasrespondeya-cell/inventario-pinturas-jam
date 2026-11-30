@@ -14,14 +14,14 @@ import type { User } from '@supabase/supabase-js'
 
 type Section = 'Inicio' | 'Inventario' | 'Compras' | 'Cotizaciones' | 'Cuentas' | 'Resumen del negocio'
 type Row = Record<string, unknown>
-const sections: Section[] = ['Inicio', 'Inventario', 'Compras', 'Cotizaciones', 'Cuentas', 'Resumen del negocio']
+const sections: Section[] = ['Inventario', 'Compras', 'Cotizaciones', 'Cuentas', 'Resumen del negocio']
 const errorText = (e: unknown) => e instanceof Error ? e.message : 'Ocurrió un error inesperado.'
 const pretty = (v: unknown) => v == null || v === '' ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v)
 
 export default function OperationsPage() {
   const [user, setUser] = useState<User | null>(null)
   const [ready, setReady] = useState(false)
-  const [section, setSection] = useState<Section>('Inicio')
+  const [section, setSection] = useState<Section>('Inventario')
   const [rows, setRows] = useState<Row[]>([])
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
