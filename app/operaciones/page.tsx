@@ -602,7 +602,10 @@ export default function OperationsPage() {
   const visibleRows = useMemo(() => {
     if (section !== 'Inventario') return rows
     let filtered = inventoryRows
-    if (selectedCategory) filtered = filtered.filter((r) => String(r.category_id ?? '') === selectedCategory)
+    if (selectedCategory) {
+      const categoryName = String(categories.find((category) => String(category.id) === selectedCategory)?.name ?? '').trim().toLocaleLowerCase('es')
+      filtered = filtered.filter((r) => String(r.category_id ?? '') === selectedCategory || String(r.presentation ?? '').trim().toLocaleLowerCase('es') === categoryName)
+    }
     if (selectedPresentation) filtered = filtered.filter((r) => String(r.presentation ?? '').trim() === selectedPresentation)
     if (inventoryView === 'alerts') filtered = filtered.filter((r) => r.active !== false && (Number(r.quantity ?? 0) <= 0 || (Number(r.minimum_stock ?? 0) > 0 && Number(r.quantity ?? 0) <= Number(r.minimum_stock ?? 0))))
     if (inventoryView === 'products') {
