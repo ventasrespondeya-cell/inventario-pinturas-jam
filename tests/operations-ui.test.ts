@@ -92,7 +92,7 @@ test('resumen del negocio muestra valores reales y productos más vendidos', () 
 })
 
 test('ventas directas e historiales se integran y las cuentas siguen unificadas', () => {
-  assert.match(route, /type Section = [^\\n]*'Ventas'/)
+  assert.ok(route.includes("type Section = 'Inicio' | 'Inventario' | 'Ventas'"))
   assert.match(route, /async function saveSale\(\)/)
   assert.match(route, /commercial\.confirmSale/)
   assert.match(route, /Historial de ventas/)
