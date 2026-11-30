@@ -31,6 +31,7 @@ export default function OperationsPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [categories, setCategories] = useState<Row[]>([])
+  const [categoriesLoaded, setCategoriesLoaded] = useState(false)
   const [selectedCategory, setSelectedCategory] = useState('')
   const [selectedPresentation, setSelectedPresentation] = useState('')
   const [stockFilter, setStockFilter] = useState<'all' | 'available' | 'low' | 'out'>('all')
@@ -136,12 +137,13 @@ export default function OperationsPage() {
     let mounted = true
     catalog.listCategories(true).then((result) => {
       if (mounted && result.ok) setCategories(result.data as Row[])
+      if (mounted) setCategoriesLoaded(true)
     })
     return () => { mounted = false }
   }, [user, catalog])
 
   useEffect(() => {
-    if (!user) return
+    if (!user || !categoriesLoaded) return
     let mounted = true
     const ensureDefaultCategories = async () => {
       const existing = new Set(categories.map((category) => String(category.name ?? '').trim().toLocaleLowerCase('es')))
@@ -156,7 +158,7 @@ export default function OperationsPage() {
     }
     void ensureDefaultCategories()
     return () => { mounted = false }
-  }, [user, categories, catalog])
+  }, [user, categories, categoriesLoaded, catalog])
 
   useEffect(() => {
     if (!user || (section !== 'Compras' && section !== 'Cuentas')) return
@@ -486,7 +488,9 @@ export default function OperationsPage() {
     if (!purchaseId) { setBusy(false); setMessage('La compra se creó, pero no se recibió su identificador. Revisa el historial antes de continuar.'); await load(); return }
     const approved = await purchases.approvePurchase(purchaseId)
     if (!approved.ok) { setBusy(false); setMessage('La compra quedó guardada como borrador: ' + approved.error.message); await load(); return }
-    const approvedRow = approved.data as unknown as Row
+    const detail = await purchases.getPurchase(purchaseId)
+    if (!detail.ok) { setBusy(false); setMessage('La compra quedó aprobada, pero no se pudo cargar su detalle para recibirla: ' + detail.error.message); await load(); return }
+    const approvedRow = detail.data as unknown as Row
     const pendingLines = Array.isArray(approvedRow.lines) ? approvedRow.lines as Row[] : []
     const receiveLines = pendingLines.map(line => ({ purchaseLineId: String(line.id), quantityReceived: String(Math.max(0, Number(line.quantity ?? 0) - Number(line.received_quantity ?? line.receivedQuantity ?? 0))) })).filter(line => line.purchaseLineId && Number(line.quantityReceived) > 0)
     if (!receiveLines.length) { setBusy(false); setMessage('La compra quedó aprobada. Abre el registro del historial para completar la recepción.'); await load(); return }
