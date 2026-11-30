@@ -65,6 +65,7 @@ export default function OperationsPage() {
   const [saleWarehouse, setSaleWarehouse] = useState('')
   const [saleCustomer, setSaleCustomer] = useState('')
   const [salePaymentMethod, setSalePaymentMethod] = useState('')
+  const [salePaymentCurrency, setSalePaymentCurrency] = useState<Currency>('USD')
   const [saleCurrency] = useState<Currency>('USD')
   const [saleNotes, setSaleNotes] = useState('')
   const [cartProduct, setCartProduct] = useState('')
@@ -456,7 +457,7 @@ export default function OperationsPage() {
     const result = await commercial.confirmSale({
       idempotencyKey: crypto.randomUUID(), customerId: saleCustomer || null, warehouseId: saleWarehouse,
       currency: 'USD', exchangeRate: String(bcvRate), exchangeRateId: bcvRateId, lines: cart,
-      payments: [{ amount: documentTotal(), currency: 'USD', exchangeRate: String(bcvRate), method: salePaymentMethod, paymentDate: new Date().toISOString().slice(0, 10) }],
+      payments: [{ amount: salePaymentCurrency === 'VES' ? (Number(documentTotal()) * bcvRate).toFixed(2) : documentTotal(), currency: salePaymentCurrency, exchangeRate: String(bcvRate), method: salePaymentMethod, paymentDate: new Date().toISOString().slice(0, 10) }],
       notes: saleNotes || null,
     })
     setBusy(false)
@@ -672,10 +673,7 @@ export default function OperationsPage() {
         <span>Ver</span>
         <select aria-label="Apartado de inventario" value={inventoryView} onChange={(e) => { setInventoryView(e.target.value as typeof inventoryView); setSelectedCategory(''); setSelectedPresentation(''); setStockFilter('all') }} className="min-w-40 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 outline-none transition focus:border-[#244477] focus:ring-2 focus:ring-blue-100">
           <option value="products">Productos</option>
-          <option value="categories">Categorías</option>
-          <option value="minimum">Stock mínimo</option>
           <option value="movements">Movimientos</option>
-          <option value="alerts">Alertas</option>
         </select>
       </label>
     </div>}
@@ -703,10 +701,6 @@ export default function OperationsPage() {
             <button type="button" onClick={() => { setSelectedCategory(''); setSelectedPresentation('') }} className={`rounded-lg border px-3 py-2 text-sm font-medium ${!selectedCategory ? 'border-[#172b4d] bg-[#172b4d] text-white' : 'border-slate-200 bg-white text-slate-700'}`}>Todas</button>
             {categoryTabs.map((category) => <button key={String(category.id)} type="button" onClick={() => { setSelectedCategory(String(category.id)); setSelectedPresentation('') }} className={`rounded-lg border px-3 py-2 text-sm font-medium ${selectedCategory === String(category.id) ? 'border-[#172b4d] bg-[#172b4d] text-white' : 'border-slate-200 bg-white text-slate-700'}`}>{String(category.name)}</button>)}
           </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="mr-1 text-xs text-slate-500">Estado</span>
-          {([{id:'all',label:'Todos'},{id:'available',label:'Disponibles'},{id:'low',label:'Stock bajo'},{id:'out',label:'Agotados'}] as const).map((filter) => <button key={filter.id} type="button" onClick={() => setStockFilter(filter.id)} aria-pressed={stockFilter === filter.id} className={`rounded-full border px-3 py-1.5 text-xs font-medium ${stockFilter === filter.id ? 'border-slate-400 bg-slate-100 text-slate-800' : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'}`}>{filter.label}</button>)}
         </div>
         <div className="rounded-xl border border-slate-200 bg-white">
           <button type="button" onClick={() => { if (productFormOpen && editingProduct) { setEditingProduct(null); setProductName(''); setProductCategory(''); setProductPresentation(''); setProductColor(''); setProductPrice('') } setProductFormOpen(!productFormOpen) }} className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold text-[#172b4d]"><span>{editingProduct ? 'Editar producto' : 'Agregar producto'}</span><span className="text-lg font-normal">{productFormOpen ? '−' : '+'}</span></button>
@@ -749,6 +743,7 @@ export default function OperationsPage() {
         <div className="mt-4 grid gap-3 md:grid-cols-3">
           <label className="text-sm">Cliente (opcional)<select value={saleCustomer} onChange={e=>setSaleCustomer(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"><option value="">Venta mostrador</option>{customerRows.map(c=><option key={String(c.id)} value={String(c.id)}>{String(c.name)}</option>)}</select></label>
           <label className="text-sm">Método de pago<select required value={salePaymentMethod} onChange={e=>setSalePaymentMethod(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"><option value="">Seleccionar método…</option>{paymentMethods.map(m=><option key={String(m.id)} value={String(m.name)}>{String(m.name)}</option>)}</select></label>
+          <label className="text-sm">Moneda del pago<select value={salePaymentCurrency} onChange={e=>setSalePaymentCurrency(e.target.value as Currency)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"><option value="USD">Dólares (USD)</option><option value="VES">Bolívares (VES)</option></select></label>
           <label className="text-sm">Depósito<select required value={saleWarehouse} onChange={e=>setSaleWarehouse(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"><option value="">Seleccionar…</option>{warehouses.map(w=><option key={String(w.id)} value={String(w.id)}>{String(w.name)}</option>)}</select></label>
         </div>
         <label className="mt-3 block text-sm">Nota (opcional)<input value={saleNotes} onChange={e=>setSaleNotes(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
