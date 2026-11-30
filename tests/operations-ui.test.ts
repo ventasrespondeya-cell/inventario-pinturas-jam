@@ -32,22 +32,22 @@ test('inventario permite editar y archivar productos y categorías sin borrar hi
   assert.match(route, /catalog\.setCategoryActive/)
 })
 
-test('inventario registra movimientos y expone mínimos y alertas', () => {
+test('inventario conserva movimientos y controles de stock sin saturar la vista principal', () => {
   assert.match(route, /inventory\.recordMovement/)
   assert.match(route, /inventory\.movements/)
   assert.match(route, /inventory\.setMinimumStock/)
-  assert.match(route, /Alertas/)
-  assert.match(route, /Stock mínimo/)
+  assert.match(route, /value="movements"/)
 })
 
 test('la consola no expone secretos de Supabase', () => {
   assert.doesNotMatch(route, /process\.env\.[A-Z_]*SERVICE_ROLE/i)
 })
 
-test('la ruta principal entra directamente al mismo sistema, sin un segundo panel de bienvenida', () => {
+test('la portada original de Pinturas JAM se conserva como entrada al sistema', () => {
   const home = readFileSync(new URL('../app/page.tsx', import.meta.url), 'utf8')
-  assert.match(home, /redirect\('\/operaciones'\)/)
-  assert.doesNotMatch(home, /Bienvenido a Pinturas JAM|ENTRAR A OPERACIONES/)
+  assert.match(home, /Bienvenido a Pinturas JAM/)
+  assert.match(home, /href="\/operaciones"/)
+  assert.match(home, /ENTRAR A OPERACIONES/)
 })
 
 test('la interfaz usa un solo inicio de sesión y una sola navegación', () => {
@@ -56,12 +56,11 @@ test('la interfaz usa un solo inicio de sesión y una sola navegación', () => {
   assert.doesNotMatch(route, /radial-gradient|Acceso autorizado/)
 })
 
-test('inventario separa productos, categorías, mínimos, movimientos y alertas', () => {
-  for (const label of ['Productos', 'Categorías', 'Stock mínimo', 'Movimientos', 'Alertas']) {
-    assert.ok(route.includes(label), `Falta el apartado ${label}`)
-  }
-  assert.match(route, /inventoryView === 'categories'/)
-  assert.match(route, /inventoryView === 'minimum'/)
+test('inventario muestra las cinco categorías simples solicitadas y mantiene movimientos', () => {
+  assert.match(route, /\['Galón', 'Flexi', 'Cuñete', 'Otros', 'Herramientas'\]/)
+  assert.match(route, /Categorías/)
+  assert.match(route, /inventoryView === 'products'/)
+  assert.match(route, /inventoryView === 'movements'/)
 })
 
 test('la consola abre la sección indicada por el enlace del dashboard', () => {
@@ -92,12 +91,17 @@ test('resumen del negocio muestra valores reales y productos más vendidos', () 
   assert.match(route, /Balance comercial/)
 })
 
-test('Ventas se elimina del menú y las cuentas se unifican en un apartado', () => {
-  assert.doesNotMatch(route, /type Section = [^\\n]*'Ventas'/)
+test('ventas directas e historiales se integran y las cuentas siguen unificadas', () => {
+  assert.match(route, /type Section = [^\\n]*'Ventas'/)
+  assert.match(route, /async function saveSale\(\)/)
+  assert.match(route, /commercial\.confirmSale/)
+  assert.match(route, /Historial de ventas/)
+  assert.match(route, /commercial\.listSales\(\)/)
   assert.match(route, /'Cuentas'/)
   assert.match(route, /setAccountView\('receivable'\)/)
   assert.match(route, /setAccountView\('payable'\)/)
   assert.match(route, /commercial\.registerCustomerPayment/)
+  assert.match(route, /salePaymentCurrency/)
 })
 
 test('cotizaciones sólo muestran métodos de pago y se confirman como operación real', () => {
