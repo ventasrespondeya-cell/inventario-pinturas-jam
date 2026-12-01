@@ -119,8 +119,14 @@ test('compras mantiene un formulario simple sin descuentos ni gastos atribuibles
   assert.match(route, /COMP-' \+ Date\.now\(\)/)
 })
 
-test('inventario calcula el valor de mercancía en dólares', () => {
-  assert.match(route, /valueUsd:/)
-  assert.match(route, /Valor de mercancía/)
-  assert.match(route, /Costo promedio convertido a USD/)
+test('inventario muestra los cuatro estados y tarjetas con código, existencias y precio', () => {
+  assert.match(route, /Productos registrados/)
+  assert.match(route, /Disponibles/)
+  assert.match(route, /Stock bajo/)
+  assert.match(route, /Agotados/)
+  assert.match(route, /Gestión de productos/)
+  assert.match(route, /Código:/)
+  assert.match(route, /Existencias/)
+  assert.match(route, /Precio venta/)
+  assert.match(route, /sku: productSku\.trim\(\) \|\| null/)
 })
