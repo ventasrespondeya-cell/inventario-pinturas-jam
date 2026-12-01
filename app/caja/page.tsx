@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { CatalogService } from '@/lib/modules/inventory/supabase'
 
 type Line = { id: string; quantity: string; description: string; mobile: string; pos: string; cash: string; usdt: string; zelle: string; binance: string }
 type Closing = { id: string; closing_date: string; closing_number: number; cashier_name: string; cash_currency: 'USD' | 'VES'; opening_fund: number; withdrawals: number; lines: Line[]; total_mobile: number; total_pos: number; total_cash: number; total_usdt: number; total_zelle: number; total_binance: number; bcv_rate: number; notes: string | null; status: 'draft' | 'closed' }
@@ -18,6 +19,7 @@ const dateLabel = (v: string) => { const p = v.split('-'); return p[2] + '/' + p
 
 export default function CashPage() {
   const db = useMemo(() => createClient(), [])
+  const catalog = useMemo(() => new CatalogService(db), [db])
   const router = useRouter()
   const [today, setToday] = useState('')
   const [ready, setReady] = useState(false)
@@ -31,6 +33,7 @@ export default function CashPage() {
   const [notes, setNotes] = useState('')
   const [closing, setClosing] = useState<Closing | null>(null)
   const [history, setHistory] = useState<Closing[]>([])
+  const [products, setProducts] = useState<Array<{ id: string; name: string; sku?: string | null }>>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -70,6 +73,16 @@ export default function CashPage() {
 
   useEffect(() => { setToday(localDate()) }, [])
   useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    if (!ready) return
+    let active = true
+    catalog.listProducts().then(result => {
+      if (!active) return
+      if (result.ok) setProducts(result.data as Array<{ id: string; name: string; sku?: string | null }>)
+      else setError('No se pudieron cargar los productos del inventario: ' + result.error.message)
+    }).catch(error => { if (active) setError(error instanceof Error ? error.message : 'No se pudieron cargar los productos.') })
+    return () => { active = false }
+  }, [ready, catalog])
 
   const totals = useMemo(() => rows.reduce((a, r) => ({
     mobile: a.mobile + num(r.mobile), pos: a.pos + num(r.pos), cash: a.cash + num(r.cash), usdt: a.usdt + num(r.usdt), zelle: a.zelle + num(r.zelle), binance: a.binance + num(r.binance),
@@ -187,10 +200,10 @@ export default function CashPage() {
             <div className="mt-4 overflow-hidden rounded-xl border border-slate-200">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[1050px] border-collapse text-sm">
-                  <thead><tr className="bg-slate-100 text-[10px] font-black uppercase tracking-wider text-slate-500"><th className="w-20 border-b border-slate-200 p-3 text-center">Cant.</th><th className="min-w-64 border-b border-slate-200 p-3 text-left">Concepto del ingreso</th><th className="w-32 border-b border-slate-200 p-3 text-right">Pago móvil · Bs.</th><th className="w-32 border-b border-slate-200 p-3 text-right">Efectivo · {cashLabel}</th><th className="w-32 border-b border-slate-200 p-3 text-right">USDT</th><th className="w-32 border-b border-slate-200 p-3 text-right">Zelle · $</th><th className="w-32 border-b border-slate-200 p-3 text-right">Binance · $</th>{editable && <th className="no-print w-12 border-b border-slate-200" />}</tr></thead>
+                  <thead><tr className="bg-slate-100 text-[10px] font-black uppercase tracking-wider text-slate-500"><th className="w-20 border-b border-slate-200 p-3 text-center">Cant.</th><th className="min-w-64 border-b border-slate-200 p-3 text-left">Producto</th><th className="w-32 border-b border-slate-200 p-3 text-right">Pago móvil · Bs.</th><th className="w-32 border-b border-slate-200 p-3 text-right">Efectivo · {cashLabel}</th><th className="w-32 border-b border-slate-200 p-3 text-right">USDT</th><th className="w-32 border-b border-slate-200 p-3 text-right">Zelle · $</th><th className="w-32 border-b border-slate-200 p-3 text-right">Binance · $</th>{editable && <th className="no-print w-12 border-b border-slate-200" />}</tr></thead>
                   <tbody>{rows.map((row, index) => <tr key={row.id} className="border-b border-slate-100 last:border-0 hover:bg-orange-50/30">
                     <td className="border-r border-slate-100 p-1.5"><input aria-label={'Cantidad fila ' + (index + 1)} value={row.quantity} disabled={!editable} onChange={e => updateRow(row.id, 'quantity', e.target.value)} inputMode="decimal" className="w-full rounded-lg bg-slate-50 px-2 py-2.5 text-center font-bold outline-none focus:bg-orange-50 focus:ring-1 focus:ring-orange-300 disabled:opacity-70" /></td>
-                    <td className="border-r border-slate-100 p-1.5"><input aria-label={'Producto fila ' + (index + 1)} placeholder="Concepto del ingreso" value={row.description} disabled={!editable} onChange={e => updateRow(row.id, 'description', e.target.value)} className="w-full rounded-lg bg-slate-50 px-3 py-2.5 font-semibold outline-none placeholder:font-normal placeholder:text-slate-400 focus:bg-orange-50 focus:ring-1 focus:ring-orange-300 disabled:opacity-70" /></td>
+                    <td className="border-r border-slate-100 p-1.5"><select aria-label={'Producto fila ' + (index + 1)} value={row.description} disabled={!editable || products.length === 0} onChange={e => updateRow(row.id, 'description', e.target.value)} className="w-full min-w-56 rounded-lg bg-slate-50 px-3 py-2.5 font-semibold outline-none focus:bg-orange-50 focus:ring-1 focus:ring-orange-300 disabled:opacity-70"><option value="">{products.length ? 'Seleccionar producto…' : 'No hay productos activos'}</option>{row.description && !products.some(product => product.name === row.description) && <option value={row.description}>{row.description} · registro anterior</option>}{products.map(product => <option key={product.id} value={product.name}>{product.name}{product.sku ? ' · ' + product.sku : ''}</option>)}</select></td>
                     {(['mobile', 'cash', 'usdt', 'zelle', 'binance'] as const).map(field => <td key={field} className="border-r border-slate-100 p-1.5 last:border-0"><input aria-label={field + ' fila ' + (index + 1)} placeholder="0,00" value={row[field]} disabled={!editable} onChange={e => updateRow(row.id, field, e.target.value)} inputMode="decimal" className="w-full rounded-lg bg-slate-50 px-2 py-2.5 text-right font-semibold tabular-nums outline-none placeholder:text-slate-300 focus:bg-orange-50 focus:ring-1 focus:ring-orange-300 disabled:opacity-70" /></td>)}
                     {editable && <td className="no-print p-1 text-center"><button aria-label="Eliminar fila" onClick={() => setRows(old => old.length > 1 ? old.filter(x => x.id !== row.id) : [emptyLine()])} className="rounded-lg px-2 py-1 text-lg font-bold text-slate-300 transition hover:bg-red-50 hover:text-red-600">×</button></td>}
                   </tr>)}</tbody>
