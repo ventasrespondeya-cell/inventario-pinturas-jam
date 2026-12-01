@@ -126,3 +126,10 @@ test('inventario muestra los cuatro estados y tarjetas con código, existencias 
   assert.match(route, /Precio BCV/)
   assert.match(route, /sku: productSku\.trim\(\) \|\| null/)
 })
+
+test('compras y cotizaciones tienen acciones visibles para agregar productos', () => {
+  assert.match(route, /\+ Agregar producto/)
+  assert.match(route, /Guardar cotización/)
+  assert.match(route, /Registrar compra y actualizar inventario/)
+  assert.match(route, /Seleccionar cliente…/)
+})
