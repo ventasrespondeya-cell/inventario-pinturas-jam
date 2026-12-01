@@ -65,7 +65,7 @@ export default function OperationsPage() {
   const [paymentMethods, setPaymentMethods] = useState<Row[]>([])
   const [saleWarehouse, setSaleWarehouse] = useState('')
   const [salePaymentMethod, setSalePaymentMethod] = useState('')
-  const [saleCurrency] = useState<Currency>('USD')
+  const [saleCurrency, setSaleCurrency] = useState<Currency>('USD')
   const [saleNotes, setSaleNotes] = useState('')
   const [cartProduct, setCartProduct] = useState('')
   const [cartQuantity, setCartQuantity] = useState('1')
@@ -80,6 +80,11 @@ export default function OperationsPage() {
   const [purchaseProducts, setPurchaseProducts] = useState<Row[]>([])
   const [purchaseWarehouses, setPurchaseWarehouses] = useState<Row[]>([])
   const [purchaseSupplier, setPurchaseSupplier] = useState('')
+  const [supplierFormOpen, setSupplierFormOpen] = useState(false)
+  const [newSupplierName, setNewSupplierName] = useState('')
+  const [newSupplierTaxId, setNewSupplierTaxId] = useState('')
+  const [newSupplierPhone, setNewSupplierPhone] = useState('')
+  const [exporting, setExporting] = useState(false)
   const [purchaseDocument, setPurchaseDocument] = useState('')
   const [purchaseDate, setPurchaseDate] = useState(new Date().toISOString().slice(0, 10))
   const [purchaseNotes, setPurchaseNotes] = useState('')
@@ -492,10 +497,11 @@ export default function OperationsPage() {
     const selectedMethod = paymentMethods.find(m => String(m.name) === salePaymentMethod)
     const payCurrencies = Array.isArray(selectedMethod?.currencies) ? selectedMethod.currencies as string[] : ['USD']
     const paymentCurrency: Currency = payCurrencies.includes('VES') && !payCurrencies.includes('USD') ? 'VES' : 'USD'
+    const saleLines = paymentCurrency === 'VES' ? cart.map(line => ({ ...line, unitPrice: (Number(line.unitPrice) * bcvRate).toFixed(2), discountAmount: String(Number(line.discountAmount ?? 0) * bcvRate) })) : cart
     const result = await commercial.confirmSale({
       idempotencyKey: crypto.randomUUID(), customerId: null, warehouseId: saleWarehouse,
-      currency: 'USD', exchangeRate: String(bcvRate), exchangeRateId: bcvRateId, lines: cart,
-      payments: [{ amount: paymentCurrency === 'VES' ? (Number(documentTotal()) * bcvRate).toFixed(2) : documentTotal(), currency: paymentCurrency, exchangeRate: String(bcvRate), method: salePaymentMethod, paymentDate: new Date().toISOString().slice(0, 10) }],
+      currency: paymentCurrency, ...(paymentCurrency === 'USD' ? { exchangeRate: String(bcvRate), exchangeRateId: bcvRateId } : {}), lines: saleLines,
+      payments: [{ amount: paymentCurrency === 'VES' ? (Number(documentTotal()) * bcvRate).toFixed(2) : documentTotal(), currency: paymentCurrency, ...(paymentCurrency === 'USD' ? { exchangeRate: String(bcvRate) } : {}), method: salePaymentMethod, paymentDate: new Date().toLocaleDateString('en-CA') }],
       notes: saleNotes || null,
     })
     setBusy(false)
@@ -515,6 +521,20 @@ export default function OperationsPage() {
     setPurchaseLines(current => [...current, { productId: String(product.id), description: String(product.name), quantity: purchaseQuantity, unitCost: purchaseUnitCost, discountAmount: '0', attributableExpenses: '0' }])
     setPurchaseProduct(''); setPurchaseQuantity('1'); setPurchaseUnitCost('')
     setMessage('Producto agregado a la compra.')
+  }
+
+  async function createSupplier() {
+    if (!newSupplierName.trim()) { setMessage('Escribe el nombre del proveedor.'); return }
+    setBusy(true); setMessage('')
+    const result = await purchases.saveSupplier({ name: newSupplierName.trim(), taxId: newSupplierTaxId.trim() || null, phone: newSupplierPhone.trim() || null, active: true })
+    setBusy(false)
+    if (!result.ok) { setMessage(result.error.message); return }
+    const supplier = result.data as unknown as Row
+    const refreshed = await purchases.listSuppliers()
+    if (refreshed.ok) setPurchaseSuppliers(refreshed.data as unknown as Row[])
+    setPurchaseSupplier(String(supplier.id ?? ''))
+    setNewSupplierName(''); setNewSupplierTaxId(''); setNewSupplierPhone(''); setSupplierFormOpen(false)
+    setMessage('Proveedor guardado correctamente.')
   }
 
   async function createPurchase() {
@@ -876,7 +896,7 @@ export default function OperationsPage() {
         {cart.length > 0 && <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200"><table className="w-full text-sm"><thead className="bg-slate-50"><tr><th className="p-3 text-left">Producto</th><th className="p-3 text-right">Cantidad</th><th className="p-3 text-right">Precio</th><th className="p-3 text-right">Total</th><th /></tr></thead><tbody>{cart.map((line,i)=><tr key={line.productId+'-'+i} className="border-t"><td className="p-3">{line.description}</td><td className="p-3 text-right">{line.quantity}</td><td className="p-3 text-right">{line.unitPrice}</td><td className="p-3 text-right">{calculateDocument([{quantity:line.quantity,unitPrice:line.unitPrice}]).total}</td><td><button type="button" onClick={()=>setCart(current=>current.filter((_,j)=>j!==i))} className="text-red-700 underline">Quitar</button></td></tr>)}</tbody></table><div className="border-t bg-slate-50 p-4 text-right text-lg font-bold">Total USD {documentTotal()}</div></div>}
         <div className="mt-4 grid gap-3 md:grid-cols-3">
           
-          <label className="text-sm">Método de pago<select required value={salePaymentMethod} onChange={e=>setSalePaymentMethod(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"><option value="">Seleccionar método…</option>{paymentMethods.map(m=><option key={String(m.id)} value={String(m.name)}>{String(m.name)}</option>)}</select></label>
+          <label className="text-sm">Método de pago<select required value={salePaymentMethod} onChange={e=>{setSalePaymentMethod(e.target.value);const m=paymentMethods.find(x=>String(x.name)===e.target.value);const cs=Array.isArray(m?.currencies)?m.currencies as string[]:[];setSaleCurrency(cs.includes('VES')&&!cs.includes('USD')?'VES':'USD')}} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"><option value="">Seleccionar método…</option>{paymentMethods.map(m=><option key={String(m.id)} value={String(m.name)}>{String(m.name)}</option>)}</select></label>
           
           <label className="text-sm">Depósito<select required value={saleWarehouse} onChange={e=>setSaleWarehouse(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"><option value="">Seleccionar…</option>{warehouses.map(w=><option key={String(w.id)} value={String(w.id)}>{String(w.name)}</option>)}</select></label>
         </div>
@@ -893,7 +913,7 @@ export default function OperationsPage() {
       <p className="text-xs text-slate-500">La cotización no descuenta inventario ni registra cobros. Al confirmarla se descuenta mercancía y se crea la cuenta por cobrar; el cliente debe tener crédito autorizado.</p>
     </div>}
     {section === 'Compras' && <div className="mt-5 space-y-4">
-      <div className="rounded-xl border border-slate-200 p-4"><h2 className="font-semibold">Registrar compra</h2><div className="mt-3 grid gap-3 md:grid-cols-3"><label className="text-sm">Recibir en<select value={receiptWarehouse} onChange={e=>setReceiptWarehouse(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"><option value="">Seleccionar depósito…</option>{purchaseWarehouses.map(w=><option key={String(w.id)} value={String(w.id)}>{String(w.name)}</option>)}</select></label></div>
+      <div className="rounded-xl border border-slate-200 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Registrar compra</h2><button type="button" onClick={()=>setSupplierFormOpen(v=>!v)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold">{supplierFormOpen?'Cerrar':'＋ Nuevo proveedor'}</button></div>{supplierFormOpen && <form onSubmit={e=>{e.preventDefault();void createSupplier()}} className="mt-3 grid gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-3"><label className="text-sm">Nombre del proveedor *<input required value={newSupplierName} onChange={e=>setNewSupplierName(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2" /></label><label className="text-sm">RIF (opcional)<input value={newSupplierTaxId} onChange={e=>setNewSupplierTaxId(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2" /></label><label className="text-sm">Teléfono (opcional)<input value={newSupplierPhone} onChange={e=>setNewSupplierPhone(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2" /></label><button disabled={busy} className="rounded-lg bg-[#10264b] px-4 py-2 font-semibold text-white sm:col-span-3">Guardar proveedor</button></form>}<div className="mt-3 grid gap-3 md:grid-cols-3"><label className="text-sm">Proveedor<select required value={purchaseSupplier} onChange={e=>setPurchaseSupplier(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"><option value="">Seleccionar proveedor…</option>{purchaseSuppliers.map(x=><option key={String(x.id)} value={String(x.id)}>{String(x.name)}</option>)}</select></label><label className="text-sm">N.º de documento<input value={purchaseDocument} onChange={e=>setPurchaseDocument(e.target.value)} placeholder="Automático si se deja vacío" className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2" /></label><label className="text-sm">Fecha de compra<input type="date" value={purchaseDate} onChange={e=>setPurchaseDate(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2" /></label><label className="text-sm">Recibir en<select value={receiptWarehouse} onChange={e=>setReceiptWarehouse(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"><option value="">Seleccionar depósito…</option>{purchaseWarehouses.map(w=><option key={String(w.id)} value={String(w.id)}>{String(w.name)}</option>)}</select></label></div>
       <form onSubmit={addPurchaseLine} className="mt-4 grid gap-3 rounded-lg bg-slate-50 p-3 md:grid-cols-6"><label className="text-sm md:col-span-2">Producto<select required value={purchaseProduct} onChange={e=>setPurchaseProduct(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"><option value="">Seleccionar…</option>{purchaseProducts.map(x=><option key={String(x.id)} value={String(x.id)}>{String(x.name)} · {String(x.sku ?? 'Sin código')}</option>)}</select></label><label className="text-sm">Cantidad<input required value={purchaseQuantity} onChange={e=>setPurchaseQuantity(e.target.value)} inputMode="decimal" className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2" /></label><label className="text-sm">Costo unitario USD<input required value={purchaseUnitCost} onChange={e=>setPurchaseUnitCost(e.target.value)} inputMode="decimal" className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2" /></label><button className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-semibold md:col-span-6">Agregar producto</button></form>
       {purchaseLines.length>0 && <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left"><th className="p-2">Producto</th><th className="p-2">Cantidad</th><th className="p-2">Costo unitario USD</th><th></th></tr></thead><tbody>{purchaseLines.map((line,i)=><tr key={`${line.productId}-${i}`} className="border-b"><td className="p-2">{line.description}</td><td className="p-2">{line.quantity}</td><td className="p-2">USD {line.unitCost}</td><td><button type="button" onClick={()=>setPurchaseLines(current=>current.filter((_,j)=>j!==i))} className="text-red-700 underline">Quitar</button></td></tr>)}</tbody></table></div>}
       <label className="block text-sm">Notas<input value={purchaseNotes} onChange={e=>setPurchaseNotes(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label><button onClick={createPurchase} disabled={busy || !purchaseLines.length} className="rounded-lg bg-orange-600 px-5 py-2.5 font-semibold text-white disabled:opacity-50">Registrar compra y actualizar inventario</button></div>
