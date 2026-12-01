@@ -58,9 +58,9 @@ export default function CashPage() {
       setOpeningFund(String(current.opening_fund ?? 0)); setWithdrawals(String(current.withdrawals ?? 0))
       setRows((current.lines?.length ? current.lines : [emptyLine()]).map(x => ({ ...x, id: x.id || crypto.randomUUID(), zelle: x.zelle ?? '', binance: x.binance ?? '' })))
       const savedNotes = current.notes ?? ''
-      const withdrawalMatch = savedNotes.match(/(?:^|\\n)Salida provisional: ([^\\n]*)/)
+      const withdrawalMatch = savedNotes.match(/(?:^|\n)Salida provisional: ([^\n]*)/)
       setWithdrawalNote(withdrawalMatch?.[1] ?? '')
-      setNotes(savedNotes.replace(/(?:^|\\n)Salida provisional: [^\\n]*/, '').trim())
+      setNotes(savedNotes.replace(/(?:^|\n)Salida provisional: [^\n]*/, '').trim())
     } else {
       setClosing(null); setDate(today); setOpeningFund('0'); setWithdrawals('0')
       setRows([emptyLine()]); setNotes(''); setWithdrawalNote('')
@@ -94,7 +94,7 @@ export default function CashPage() {
       const { data, error: rpcError } = await db.rpc('jam_daily_closing_save', {
         p_closing_date: date, p_cashier_name: cashier.trim(), p_cash_currency: cashCurrency,
         p_opening_fund: openingFund || '0', p_withdrawals: withdrawals || '0',
-        p_lines: payload, p_notes: [notes.trim(), num(withdrawals) > 0 && withdrawalNote.trim() ? 'Salida provisional: ' + withdrawalNote.trim() : ''].filter(Boolean).join('\\n'), p_finalize: finalize, p_bcv_rate: bcvRate,
+        p_lines: payload, p_notes: [notes.trim(), num(withdrawals) > 0 && withdrawalNote.trim() ? 'Salida provisional: ' + withdrawalNote.trim() : ''].filter(Boolean).join('\n'), p_finalize: finalize, p_bcv_rate: bcvRate,
       })
       if (rpcError) throw rpcError
       setClosing(data as Closing)
@@ -110,9 +110,9 @@ export default function CashPage() {
     setOpeningFund(String(item.opening_fund ?? 0)); setWithdrawals(String(item.withdrawals ?? 0))
     setRows((item.lines?.length ? item.lines : [emptyLine()]).map(x => ({ ...x, id: x.id || crypto.randomUUID(), zelle: x.zelle ?? '', binance: x.binance ?? '' })))
     const savedNotes = item.notes ?? ''
-    const withdrawalMatch = savedNotes.match(/(?:^|\\n)Salida provisional: ([^\\n]*)/)
+    const withdrawalMatch = savedNotes.match(/(?:^|\n)Salida provisional: ([^\n]*)/)
     setWithdrawalNote(withdrawalMatch?.[1] ?? '')
-    setNotes(savedNotes.replace(/(?:^|\\n)Salida provisional: [^\\n]*/, '').trim()); if (item.bcv_rate) setBcvRate(Number(item.bcv_rate)); setError(''); setMessage('')
+    setNotes(savedNotes.replace(/(?:^|\n)Salida provisional: [^\n]*/, '').trim()); if (item.bcv_rate) setBcvRate(Number(item.bcv_rate)); setError(''); setMessage('')
   }
 
   if (!ready) return <main className="grid min-h-screen place-items-center bg-slate-950 p-6 text-slate-200"><div className="text-center"><div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-4 border-slate-700 border-t-orange-500" /><p className="text-sm font-semibold">Preparando tu espacio de caja…</p></div></main>
