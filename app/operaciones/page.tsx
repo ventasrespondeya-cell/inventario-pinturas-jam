@@ -790,11 +790,7 @@ export default function OperationsPage() {
           <div className="flex items-center gap-2 sm:gap-3"><div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 sm:flex"><span className="h-2 w-2 rounded-full bg-emerald-500" /><span className="max-w-[170px] truncate text-[11px] font-medium text-slate-600">{user.email ?? user.id}</span></div><button onClick={() => void load()} className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50">↻ <span className="hidden sm:inline">Actualizar</span></button><button onClick={() => void signOut()} className="rounded-xl bg-[#10264b] px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-950/15 transition hover:bg-[#1b3a6b]">Salir</button></div>
         </header>
         <div className="min-w-0 flex-1 p-4 sm:p-6 lg:px-9 lg:py-7">
-      <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <a href="/caja" className="group flex min-h-[88px] items-center gap-4 rounded-2xl bg-[#10264b] px-5 py-4 text-white shadow-lg shadow-blue-950/10 transition hover:bg-[#193b68] sm:px-6">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white/10 text-2xl">＄</span>
-          <span className="min-w-0 flex-1"><strong className="block text-base font-extrabold sm:text-lg">Caja y cierres</strong><small className="mt-1 block text-xs text-blue-100/80">Abrir caja, registrar movimientos y cerrar el día</small></span><span className="text-2xl text-orange-300">›</span>
-        </a>
+      <div className="mb-5 grid grid-cols-1 gap-3">
         <a href="/administracion" className="group flex min-h-[88px] items-center gap-4 rounded-2xl border border-orange-200 bg-white px-5 py-4 text-[#10264b] shadow-sm transition hover:border-orange-400 hover:shadow-md sm:px-6">
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-orange-50 text-2xl text-orange-600">⚙</span>
           <span className="min-w-0 flex-1"><strong className="block text-base font-extrabold sm:text-lg">Administración</strong><small className="mt-1 block text-xs text-slate-500">Usuarios, configuración y auditoría</small></span><span className="text-2xl text-orange-500">›</span>
