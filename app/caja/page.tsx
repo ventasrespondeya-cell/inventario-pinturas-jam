@@ -119,7 +119,22 @@ export default function CashPage() {
     setBcvRate(Number((data as Record<string, unknown>).rate)); setBcvRequired(false); setBcvRateInput(''); setMessage('Tasa BCV guardada.')
   }
 
-  const cashLabel = '  if (bcvRequired) return <main className="grid min-h-screen place-items-center bg-[#f3f5f8] p-5"><section className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl"><p className="text-xs font-black tracking-widest text-orange-600">PINTURAS JAM</p><h1 className="mt-2 text-2xl font-black">Tasa BCV del día</h1><label className="mt-5 block text-sm font-semibold">1 USD equivale a (Bs.)<input autoFocus inputMode="decimal" value={bcvRateInput} onChange={e=>setBcvRateInput(e.target.value)} className="mt-2 w-full rounded-xl border px-4 py-4 text-2xl font-bold" placeholder="Ej. 250,00" /></label>{error && <p className="mt-3 text-sm text-red-600">{error}</p>}<button onClick={()=>void saveRate()} disabled={busy} className="mt-5 w-full rounded-xl bg-orange-600 px-4 py-4 font-bold text-white">{busy ? 'Guardando…' : 'Guardar tasa'}</button></section></main>
+  const cashLabel = '$'
+  if (bcvRequired) {
+    return (
+      <main className="grid min-h-screen place-items-center bg-[#f3f5f8] p-5">
+        <section className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl">
+          <p className="text-xs font-black tracking-widest text-orange-600">PINTURAS JAM</p>
+          <h1 className="mt-2 text-2xl font-black">Tasa BCV del día</h1>
+          <label className="mt-5 block text-sm font-semibold">1 USD equivale a (Bs.)
+            <input autoFocus inputMode="decimal" value={bcvRateInput} onChange={e=>setBcvRateInput(e.target.value)} className="mt-2 w-full rounded-xl border px-4 py-4 text-2xl font-bold" placeholder="Ej. 250,00" />
+          </label>
+          {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+          <button onClick={()=>void saveRate()} disabled={busy} className="mt-5 w-full rounded-xl bg-orange-600 px-4 py-4 font-bold text-white">{busy ? 'Guardando…' : 'Guardar tasa'}</button>
+        </section>
+      </main>
+    )
+  }
 
   return (
     <main className="min-h-screen bg-[#f3f5f8] px-3 py-5 text-slate-900 sm:px-6 lg:px-8">
