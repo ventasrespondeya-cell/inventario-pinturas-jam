@@ -14,7 +14,7 @@ export interface SalePaymentInput {
 }
 export interface SaleInput {
   saleNumber?: string; idempotencyKey: string; customerId?: UUID | null; warehouseId: UUID;
-  currency: Currency; exchangeRate?: string; exchangeRateId?: UUID | null; dueDate?: string | null;
+  currency: Currency; exchangeRate?: string; exchangeRateId?: UUID | null; effectiveDate?: string; dueDate?: string | null;
   quoteId?: UUID | null; notes?: string | null; lines: CommercialLineInput[]; payments: SalePaymentInput[];
 }
 export interface QuoteInput {
