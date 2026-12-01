@@ -15,7 +15,7 @@ export class CatalogService {
     let query = this.db.from('jam_products').select('id,sku,name,brand,category_id,presentation,unit,color,active,sale_price,bcv_price,created_at').order('name');
     if (!includeInactive) query = query.eq('active', true);
     const { data, error } = await query;
-    if (error) return dbError(error, data);
+    if (error) return failure(error.code ?? 'DATABASE_ERROR', error.message);
     const term = search.trim().toLocaleLowerCase('es');
     const filtered = term ? (data ?? []).filter((row) => String((row as Record<string, unknown>).name ?? '').toLocaleLowerCase('es').includes(term) || String((row as Record<string, unknown>).sku ?? '').toLocaleLowerCase('es').includes(term)) : data;
     return success(filtered ?? []);
