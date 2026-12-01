@@ -82,21 +82,29 @@ test('cuentas por pagar registra pagos mediante el servicio y conserva la moneda
   assert.match(route, /currency, \.\.\.\(currency === 'USD' \? \{ exchangeRate: String\(bcvRate\) \} : \{\}\)/)
 })
 
-test('resumen del negocio muestra valores reales y productos más vendidos', () => {
-  assert.match(route, /commercial\.listSales\(reportFrom, reportTo\)/)
+test('reportes toman ingresos y productos desde cierres finalizados, no desde ventas', () => {
+  assert.match(route, /db\.rpc\('jam_daily_closing_list', \{ p_limit: 100 \}\)/)
+  assert.match(route, /row\.status === 'closed'/)
+  assert.match(route, /reportClosings/)
+  assert.match(route, /Ingresos según cierres de caja/)
   assert.match(route, /purchases\.listPurchases\(\{ from: reportFrom, to: reportTo \}\)/)
   assert.match(route, /commercial\.listReceivables\(\)/)
   assert.match(route, /purchases\.listPayables\(\)/)
   assert.match(route, /Productos más vendidos/)
   assert.match(route, /Balance comercial/)
+  assert.doesNotMatch(route, /reportSales/)
 })
 
-test('el historial de ventas y reportes consulta operaciones comerciales y conserva las cuentas', () => {
+test('el historial general muestra cierres de caja y compras, sin una lista separada de ventas', () => {
   assert.match(route, /const sections: Section\[\]/)
-  assert.match(route, /commercial\.listSales/)
+  assert.match(route, /historyClosings/)
+  assert.match(route, /Cierres de caja/)
+  assert.match(route, /jam_daily_closing_list/)
   assert.match(route, /Cuentas/)
   assert.match(route, /setAccountView/)
   assert.match(route, /registerCustomerPayment/)
+  assert.doesNotMatch(route, /historySales|reportSales/)
+  assert.doesNotMatch(route, /\['Ventas','jam_sales'\]/)
 })
 
 test('cotizaciones se guardan sin cliente ni depósito y permiten convertirlas opcionalmente en ventas', () => {
