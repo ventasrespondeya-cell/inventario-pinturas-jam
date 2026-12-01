@@ -482,7 +482,7 @@ export default function OperationsPage() {
     if (!bcvRate || !bcvRateId) { setMessage('Registra la tasa BCV del día antes de cotizar.'); return }
     setBusy(true); setMessage('')
     const quoteNotes = [saleNotes.trim(), 'Tasa BCV: '+bcvRate+' Bs/USD · Equivalente: Bs. '+(Number(documentTotal())*bcvRate).toFixed(2)].filter(Boolean).join(' | ')
-    const result = await commercial.saveQuote({ customerId: null, currency: saleCurrency, lines: cart, notes: quoteNotes, bcvRate: String(bcvRate), exchangeRateId: bcvRateId, effectiveDate: new Date().toLocaleDateString('en-CA') } as never)
+    const result = await commercial.saveQuote({ customerId: null, currency: 'USD', lines: cart, notes: quoteNotes, bcvRate: String(bcvRate), exchangeRateId: bcvRateId, effectiveDate: new Date().toLocaleDateString('en-CA') } as never)
     setBusy(false)
     if (!result.ok) { setMessage(result.error.message); return }
     setCart([]); setSaleNotes(''); setMessage('Cotización guardada correctamente.'); await load()
@@ -896,7 +896,7 @@ export default function OperationsPage() {
         {cart.length > 0 && <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200"><table className="w-full text-sm"><thead className="bg-slate-50"><tr><th className="p-3 text-left">Producto</th><th className="p-3 text-right">Cantidad</th><th className="p-3 text-right">Precio</th><th className="p-3 text-right">Total</th><th /></tr></thead><tbody>{cart.map((line,i)=><tr key={line.productId+'-'+i} className="border-t"><td className="p-3">{line.description}</td><td className="p-3 text-right">{line.quantity}</td><td className="p-3 text-right">{line.unitPrice}</td><td className="p-3 text-right">{calculateDocument([{quantity:line.quantity,unitPrice:line.unitPrice}]).total}</td><td><button type="button" onClick={()=>setCart(current=>current.filter((_,j)=>j!==i))} className="text-red-700 underline">Quitar</button></td></tr>)}</tbody></table><div className="border-t bg-slate-50 p-4 text-right text-lg font-bold">Total USD {documentTotal()}</div></div>}
         <div className="mt-4 grid gap-3 md:grid-cols-3">
           
-          <label className="text-sm">Método de pago<select required value={salePaymentMethod} onChange={e=>{setSalePaymentMethod(e.target.value);const m=paymentMethods.find(x=>String(x.name)===e.target.value);const cs=Array.isArray(m?.currencies)?m.currencies as string[]:[];setSaleCurrency(cs.includes('VES')&&!cs.includes('USD')?'VES':'USD')}} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"><option value="">Seleccionar método…</option>{paymentMethods.map(m=><option key={String(m.id)} value={String(m.name)}>{String(m.name)}</option>)}</select></label>
+          <label className="text-sm">Método de pago<select required value={salePaymentMethod} onChange={e=>setSalePaymentMethod(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"><option value="">Seleccionar método…</option>{paymentMethods.map(m=><option key={String(m.id)} value={String(m.name)}>{String(m.name)}</option>)}</select></label>
           
           <label className="text-sm">Depósito<select required value={saleWarehouse} onChange={e=>setSaleWarehouse(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"><option value="">Seleccionar…</option>{warehouses.map(w=><option key={String(w.id)} value={String(w.id)}>{String(w.name)}</option>)}</select></label>
         </div>
