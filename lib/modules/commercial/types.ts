@@ -19,7 +19,7 @@ export interface SaleInput {
 }
 export interface QuoteInput {
   id?: UUID; quoteNumber?: string; customerId?: UUID | null; currency: Currency; validUntil?: string | null;
-  notes?: string | null; bcvRate?: string; exchangeRateId?: UUID; effectiveDate?: string; lines: CommercialLineInput[];
+  notes?: string | null; bcvRate: string; exchangeRateId: UUID; effectiveDate: string; lines: CommercialLineInput[];
 }
 export interface CustomerPaymentInput {
   receivableId: UUID; amount: string; currency: Currency; exchangeRate?: string; paymentDate: string;
