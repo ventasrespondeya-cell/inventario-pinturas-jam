@@ -213,7 +213,7 @@ export default function OperationsPage() {
   }, [user, categories, categoriesLoaded, catalog])
 
   useEffect(() => {
-    if (!user || (section !== 'Compras' && section !== 'Cuentas')) return
+    if (!user || (section !== 'Compras' && section !== 'Cotizaciones' && section !== 'Cuentas')) return
     let mounted = true
     Promise.all([purchases.listSuppliers(), catalog.listProducts(), inventory.warehouses(), purchases.listPayables(), commercial.listPaymentMethods(), commercial.listReceivables(), commercial.listCustomers(), purchases.getExchangeRate(localDate())]).then(async ([suppliers, products, stockrooms, payables, methods, receivables, customers, rate]) => {
       if (!mounted) return
@@ -508,12 +508,20 @@ export default function OperationsPage() {
   async function saveQuote() {
     if (!saleCustomerId) { setMessage('Selecciona el cliente para emitir la cotización.'); return }
     if (!cart.length) { setMessage('Agrega productos antes de guardar la cotización.'); return }
+    if (!bcvRate || !bcvRateId) { setMessage('No hay una tasa BCV registrada para hoy. Actualiza la tasa BCV antes de guardar la cotización.'); return }
     setBusy(true); setMessage('')
-    const quoteNotes = [saleNotes.trim(), bcvRate ? 'Tasa BCV referencial: '+bcvRate+' Bs/USD · Equivalente: Bs. '+(Number(documentTotal())*bcvRate).toFixed(2) : 'Cotización en USD; tasa BCV pendiente'].filter(Boolean).join(' | ')
-    const result = await commercial.saveQuote({ customerId: saleCustomerId || null, currency: 'USD', validUntil: quoteValidUntil || null, lines: cart, notes: quoteNotes })
-    setBusy(false)
-    if (!result.ok) { setMessage(result.error.message); return }
-    setCart([]); setSaleNotes(''); setSaleCustomerId(''); setQuoteValidUntil(localDate()); setMessage('Cotización guardada correctamente.'); await load()
+    try {
+      const effectiveDate = localDate()
+      const quoteNotes = [saleNotes.trim(), 'Tasa BCV referencial: '+bcvRate+' Bs/USD · Equivalente: Bs. '+(Number(documentTotal())*bcvRate).toFixed(2)].filter(Boolean).join(' | ')
+      const result = await commercial.saveQuote({ customerId: saleCustomerId, currency: 'USD', validUntil: quoteValidUntil || null, lines: cart, notes: quoteNotes, bcvRate: String(bcvRate), exchangeRateId: bcvRateId, effectiveDate })
+      if (!result.ok) { setMessage('No se pudo guardar la cotización: ' + result.error.message); return }
+      setCart([]); setSaleNotes(''); setSaleCustomerId(''); setQuoteValidUntil(localDate()); setMessage('Cotización guardada correctamente.')
+      await load()
+    } catch (error) {
+      setMessage('No se pudo guardar la cotización: ' + errorText(error))
+    } finally {
+      setBusy(false)
+    }
   }
 
   async function saveSale() {
@@ -567,26 +575,33 @@ export default function OperationsPage() {
 
   async function createPurchase() {
     const documentNumber = purchaseDocument.trim() || 'COMP-' + Date.now()
-    if (!purchaseSupplier || !purchaseDate || !purchaseLines.length || !receiptWarehouse) { setMessage('Selecciona proveedor, depósito y agrega al menos un producto.'); return }
+    if (!purchaseSupplier || !purchaseDate || !purchaseLines.length || !receiptWarehouse) { setMessage('Para registrar la compra, selecciona proveedor, depósito y agrega al menos un producto.'); return }
     setBusy(true); setMessage('')
-    const created = await purchases.createPurchase({ supplierId: purchaseSupplier, documentNumber, documentDate: purchaseDate, currency: 'USD', notes: purchaseNotes || null, lines: purchaseLines.map(({ productId, description, quantity, unitCost }) => ({ productId, description, quantity, unitCost, discountAmount: '0', attributableExpenses: '0' })) })
-    if (!created.ok) { setBusy(false); setMessage(created.error.message); return }
-    const purchaseId = String((created.data as unknown as Row).id ?? '')
-    if (!purchaseId) { setBusy(false); setMessage('La compra se creó, pero no se recibió su identificador. Revisa el historial antes de continuar.'); await load(); return }
-    const approved = await purchases.approvePurchase(purchaseId)
-    if (!approved.ok) { setBusy(false); setMessage('La compra quedó guardada como borrador: ' + approved.error.message); await load(); return }
-    const detail = await purchases.getPurchase(purchaseId)
-    if (!detail.ok) { setBusy(false); setMessage('La compra quedó aprobada, pero no se pudo cargar su detalle para recibirla: ' + detail.error.message); await load(); return }
-    const approvedRow = detail.data as unknown as Row
-    const pendingLines = Array.isArray(approvedRow.lines) ? approvedRow.lines as Row[] : []
-    const receiveLines = pendingLines.map(line => ({ purchaseLineId: String(line.id), quantityReceived: String(Math.max(0, Number(line.quantity ?? 0) - Number(line.received_quantity ?? line.receivedQuantity ?? 0))) })).filter(line => line.purchaseLineId && Number(line.quantityReceived) > 0)
-    if (!receiveLines.length) { setBusy(false); setMessage('La compra quedó aprobada. Abre el registro del historial para completar la recepción.'); await load(); return }
-    const received = await purchases.receiveAndPost({ purchaseId, warehouseId: receiptWarehouse, idempotencyKey: crypto.randomUUID(), receivedAt: new Date().toISOString(), lines: receiveLines })
-    setBusy(false)
-    if (!received.ok) { setMessage('La compra quedó aprobada, pero falta completar la recepción: ' + received.error.message); await load(); return }
-    setPurchaseLines([]); setPurchaseDocument(''); setPurchaseNotes('')
-    setMessage('Compra registrada y recibida. El inventario se actualizó y la compra quedó en el historial.')
-    await load()
+    try {
+      const rate = await purchases.getExchangeRate(purchaseDate)
+      if (!rate.ok) { setMessage('No se pudo consultar la tasa BCV de la fecha de compra: ' + rate.error.message); return }
+      const created = await purchases.createPurchase({ supplierId: purchaseSupplier, documentNumber, documentDate: purchaseDate, currency: 'USD', notes: purchaseNotes || null, lines: purchaseLines.map(({ productId, description, quantity, unitCost }) => ({ productId, description, quantity, unitCost, discountAmount: '0', attributableExpenses: '0' })) })
+      if (!created.ok) { setMessage('No se pudo guardar el registro de compra: ' + created.error.message); return }
+      const purchaseId = String((created.data as unknown as Row).id ?? '')
+      if (!purchaseId) { setMessage('La compra fue enviada, pero la base de datos no devolvió su identificador. Revisa el historial antes de intentar guardarla otra vez.'); await load(); return }
+      const approved = await purchases.approvePurchase(purchaseId)
+      if (!approved.ok) { setMessage('La compra sí quedó guardada como borrador. No se pudo aprobar: ' + approved.error.message); await load(); return }
+      const detail = await purchases.getPurchase(purchaseId)
+      if (!detail.ok) { setMessage('La compra sí quedó guardada y aprobada. No se pudo cargar el detalle para recibirla: ' + detail.error.message); await load(); return }
+      const approvedRow = detail.data as unknown as Row
+      const pendingLines = Array.isArray(approvedRow.lines) ? approvedRow.lines as Row[] : []
+      const receiveLines = pendingLines.map(line => ({ purchaseLineId: String(line.id), quantityReceived: String(Math.max(0, Number(line.quantity ?? 0) - Number(line.received_quantity ?? line.receivedQuantity ?? 0))) })).filter(line => line.purchaseLineId && Number(line.quantityReceived) > 0)
+      if (!receiveLines.length) { setMessage('La compra sí quedó guardada y aprobada. Abre el registro del historial para completar la recepción.'); await load(); return }
+      const received = await purchases.receiveAndPost({ purchaseId, warehouseId: receiptWarehouse, idempotencyKey: crypto.randomUUID(), receivedAt: new Date().toISOString(), lines: receiveLines })
+      if (!received.ok) { setMessage('La compra sí quedó guardada y aprobada, pero falta completar la recepción: ' + received.error.message); await load(); return }
+      setPurchaseLines([]); setPurchaseDocument(''); setPurchaseNotes('')
+      setMessage('Compra registrada y recibida. El inventario se actualizó y la compra quedó en el historial.')
+      await load()
+    } catch (error) {
+      setMessage('No se pudo completar el registro de compra: ' + errorText(error))
+    } finally {
+      setBusy(false)
+    }
   }
 
   async function openPurchase(id: string) {
