@@ -55,7 +55,7 @@ export default function CashPage() {
     if (current) {
       setClosing(current); setDate(current.closing_date); setCashier(current.cashier_name); setCashCurrency(current.cash_currency)
       setOpeningFund(String(current.opening_fund ?? 0)); setWithdrawals(String(current.withdrawals ?? 0))
-      setRows((current.lines?.length ? current.lines : [emptyLine()]).map(x => ({ ...x, id: x.id || crypto.randomUUID() })))
+      setRows((current.lines?.length ? current.lines : [emptyLine()]).map(x => ({ ...x, id: x.id || crypto.randomUUID(), zelle: x.zelle ?? '', binance: x.binance ?? '' })))
       setNotes(current.notes ?? '')
     } else {
       setClosing(null); setDate(today); setOpeningFund('0'); setWithdrawals('0')
@@ -103,7 +103,7 @@ export default function CashPage() {
   function view(item: Closing) {
     setClosing(item); setDate(item.closing_date); setCashier(item.cashier_name); setCashCurrency(item.cash_currency)
     setOpeningFund(String(item.opening_fund ?? 0)); setWithdrawals(String(item.withdrawals ?? 0))
-    setRows((item.lines?.length ? item.lines : [emptyLine()]).map(x => ({ ...x, id: x.id || crypto.randomUUID() })))
+    setRows((item.lines?.length ? item.lines : [emptyLine()]).map(x => ({ ...x, id: x.id || crypto.randomUUID(), zelle: x.zelle ?? '', binance: x.binance ?? '' })))
     setNotes(item.notes ?? ''); if (item.bcv_rate) setBcvRate(Number(item.bcv_rate)); setError(''); setMessage('')
   }
 
