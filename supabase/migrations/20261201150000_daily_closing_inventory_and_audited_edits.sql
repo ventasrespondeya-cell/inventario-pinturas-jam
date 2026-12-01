@@ -190,3 +190,5 @@ $function$;
 
 revoke all on function public.jam_daily_closing_save(date,text,text,numeric,numeric,jsonb,text,boolean,numeric,boolean,text) from public, anon;
 grant execute on function public.jam_daily_closing_save(date,text,text,numeric,numeric,jsonb,text,boolean,numeric,boolean,text) to authenticated;
+
+notify pgrst, 'reload schema';
