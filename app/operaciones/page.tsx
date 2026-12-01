@@ -642,7 +642,7 @@ export default function OperationsPage() {
   }, [reportSales])
   const sumCurrency = (items: Row[], field: string, currency: string) => items.filter(x => String(x.currency ?? '') === currency).reduce((sum,x) => sum + Number(x[field] ?? 0),0)
   const presentationOptions = useMemo(() => [...new Set(inventoryRows.map((r) => String(r.presentation ?? '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')), [inventoryRows])
-  const categoryTabs = useMemo(() => categories.filter(category => category.active !== false).sort((a,b) => String(a.name ?? '').localeCompare(String(b.name ?? ''), 'es')), [categories])
+  const categoryTabs = useMemo(() => categories.filter(category => category.active !== false && inventoryRows.some(product => String(product.category_id ?? '') === String(category.id))).sort((a,b) => String(a.name ?? '').localeCompare(String(b.name ?? ''), 'es')), [categories, inventoryRows])
   const visibleRows = useMemo(() => {
     if (section !== 'Inventario') return rows
     let filtered = inventoryRows
