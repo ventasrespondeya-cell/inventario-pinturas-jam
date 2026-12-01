@@ -645,7 +645,7 @@ export default function OperationsPage() {
     return selected.length ? selected : [...keys].slice(0, 7)
   }, [rows, section, accountView])
 
-  const inventoryRows = useMemo(() => rows.filter((r) => r.active !== false), [rows, showInactive])
+  const inventoryRows = useMemo(() => rows.filter((r) => r.active !== false), [rows])
   const activeInventoryRows = useMemo(() => inventoryRows.filter((r) => r.active !== false), [inventoryRows])
   const inventoryStats = useMemo(() => ({ total: activeInventoryRows.length, available: activeInventoryRows.filter((r) => Number(r.quantity ?? 0) > 0 && !(Number(r.minimum_stock ?? 0) > 0 && Number(r.quantity ?? 0) <= Number(r.minimum_stock ?? 0))).length, low: activeInventoryRows.filter((r) => Number(r.quantity ?? 0) > 0 && Number(r.minimum_stock ?? 0) > 0 && Number(r.quantity ?? 0) <= Number(r.minimum_stock ?? 0)).length, out: activeInventoryRows.filter((r) => Number(r.quantity ?? 0) <= 0).length }), [activeInventoryRows])
 
