@@ -474,7 +474,7 @@ export default function OperationsPage() {
     if (!bcvRate || !bcvRateId) { setMessage('Registra la tasa BCV del día antes de cotizar.'); return }
     setBusy(true); setMessage('')
     const quoteNotes = [saleNotes.trim(), 'Tasa BCV: '+bcvRate+' Bs/USD · Equivalente: Bs. '+(Number(documentTotal())*bcvRate).toFixed(2)].filter(Boolean).join(' | ')
-    const result = await commercial.saveQuote({ customerId: null, currency: saleCurrency, lines: cart, notes: quoteNotes, bcvRate: String(bcvRate), exchangeRateId: bcvRateId } as never)
+    const result = await commercial.saveQuote({ customerId: null, currency: saleCurrency, lines: cart, notes: quoteNotes, bcvRate: String(bcvRate), exchangeRateId: bcvRateId, effectiveDate: new Date().toLocaleDateString('en-CA') } as never)
     setBusy(false)
     if (!result.ok) { setMessage(result.error.message); return }
     setCart([]); setSaleNotes(''); setMessage('Cotización guardada correctamente.'); await load()
