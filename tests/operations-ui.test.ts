@@ -91,22 +91,23 @@ test('resumen del negocio muestra valores reales y productos más vendidos', () 
   assert.match(route, /Balance comercial/)
 })
 
-test('el módulo de ventas directas está oculto y se conservan los datos históricos y las cuentas', () => {
-  assert.doesNotMatch(route, /const sections: Section\[\] = \[[^\]]*'Ventas'/)
-  assert.match(route, /commercial\.listSales\(\)/)
+test('las ventas reales del historial y reportes provienen de cierres de caja; se conservan las cuentas', () => {
+  assert.doesNotMatch(route, /const sections: Section\\[\\] = \\[[^\\]]*'Ventas'/)
+  assert.match(route, /listCashSales/)
+  assert.match(route, /jam_daily_closings/)
   assert.match(route, /'Cuentas'/)
-  assert.match(route, /setAccountView\('receivable'\)/)
-  assert.match(route, /setAccountView\('payable'\)/)
-  assert.match(route, /commercial\.registerCustomerPayment/)
+  assert.match(route, /setAccountView\\('receivable'\\)/)
+  assert.match(route, /setAccountView\\('payable'\\)/)
+  assert.match(route, /commercial\\.registerCustomerPayment/)
 })
 
-test('cotizaciones sólo muestran métodos de pago y se confirman como operación real', () => {
-  assert.match(route, /async function saveQuote\(\)/)
-  assert.match(route, /async function confirmQuote/)
-  assert.match(route, /quoteId: String\(quote\.id\)/)
-  assert.match(route, /payments: \[\]/)
-  assert.match(route, /Confirmar operación/)
-  assert.doesNotMatch(route, /Monto recibido/)
+test('cotizaciones se guardan sin exigir cliente ni depósito y no se convierten en ventas', () => {
+  assert.match(route, /async function saveQuote\\(\\)/)
+  assert.match(route, /Guardar cotización/)
+  assert.doesNotMatch(route, /async function confirmQuote/)
+  assert.doesNotMatch(route, /Confirmar operación/)
+  assert.doesNotMatch(route, /Cliente \\*/)
+  assert.doesNotMatch(route, /Depósito de salida/)
 })
 
 test('compras mantiene un formulario simple sin descuentos ni gastos atribuibles', () => {
