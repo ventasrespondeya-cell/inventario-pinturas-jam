@@ -12,7 +12,7 @@ function validateLines(lines: QuoteInput['lines']): string[] {
  const e: string[]=[]; if (!lines.length) e.push('El documento debe tener al menos un producto.');
  lines.forEach((l,i)=>{ if(!UUID.test(l.productId)) e.push(`Producto inválido en línea ${i+1}.`); if(!positive(l.quantity)) e.push(`Cantidad inválida en línea ${i+1}.`); if(!nonnegative(l.unitPrice)) e.push(`Precio inválido en línea ${i+1}.`); if(!nonnegative(l.discountAmount ?? '0')) e.push(`Descuento inválido en línea ${i+1}.`); }); return e;
 }
-export function validateQuote(x: QuoteInput): string[] { const e:string[]=[]; if(!['USD','VES'].includes(x.currency)) e.push('Moneda inválida.'); return [...e,...validateLines(x.lines)]; }
+export function validateQuote(x: QuoteInput): string[] { const e:string[]=[]; if(!['USD','VES'].includes(x.currency)) e.push('Moneda inválida.'); if(!positive(x.bcvRate)) e.push('La cotización requiere una tasa BCV válida.'); if(!UUID.test(x.exchangeRateId)) e.push('La cotización requiere el identificador de la tasa BCV.'); if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(x.effectiveDate)) e.push('La fecha de la tasa BCV no es válida.'); return [...e,...validateLines(x.lines)]; }
 export function validateSale(x: SaleInput): string[] {
  const e:string[]=[]; if(!UUID.test(x.warehouseId)) e.push('Depósito inválido.'); if(x.customerId && !UUID.test(x.customerId)) e.push('Cliente inválido.'); if(!x.idempotencyKey.trim()) e.push('Clave idempotente obligatoria.');
  if(!['USD','VES'].includes(x.currency)) e.push('Moneda inválida.'); if(x.exchangeRate && !positive(x.exchangeRate)) e.push('Tasa inválida.');
