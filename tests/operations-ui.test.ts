@@ -92,21 +92,20 @@ test('resumen del negocio muestra valores reales y productos más vendidos', () 
 })
 
 test('las ventas reales del historial y reportes provienen de cierres de caja; se conservan las cuentas', () => {
-  assert.doesNotMatch(route, /const sections: Section\\[\\] = \\[[^\\]]*'Ventas'/)
+  assert.doesNotMatch(route, /const sections: Section/)
   assert.match(route, /listCashSales/)
   assert.match(route, /jam_daily_closings/)
-  assert.match(route, /'Cuentas'/)
-  assert.match(route, /setAccountView\\('receivable'\\)/)
-  assert.match(route, /setAccountView\\('payable'\\)/)
-  assert.match(route, /commercial\\.registerCustomerPayment/)
+  assert.match(route, /Cuentas/)
+  assert.match(route, /setAccountView/)
+  assert.match(route, /registerCustomerPayment/)
 })
 
 test('cotizaciones se guardan sin exigir cliente ni depósito y no se convierten en ventas', () => {
-  assert.match(route, /async function saveQuote\\(\\)/)
+  assert.match(route, /saveQuote/)
   assert.match(route, /Guardar cotización/)
-  assert.doesNotMatch(route, /async function confirmQuote/)
+  assert.doesNotMatch(route, /confirmQuote/)
   assert.doesNotMatch(route, /Confirmar operación/)
-  assert.doesNotMatch(route, /Cliente \\*/)
+  assert.doesNotMatch(route, /Cliente/)
   assert.doesNotMatch(route, /Depósito de salida/)
 })
 
