@@ -92,7 +92,7 @@ test('resumen del negocio muestra valores reales y productos más vendidos', () 
 })
 
 test('las ventas reales del historial y reportes provienen de cierres de caja; se conservan las cuentas', () => {
-  assert.doesNotMatch(route, /const sections: Section/)
+  assert.match(route, /const sections: Section\[\]/)
   assert.match(route, /listCashSales/)
   assert.match(route, /jam_daily_closings/)
   assert.match(route, /Cuentas/)
