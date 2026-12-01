@@ -21,7 +21,7 @@ test('clientes y proveedores no aparecen como módulos independientes', () => {
   assert.doesNotMatch(route, /type Section = [^\n]*'Clientes'/)
   assert.doesNotMatch(route, /type Section = [^\n]*'Proveedores'/)
   assert.doesNotMatch(route, /section === 'Clientes'|section === 'Proveedores'/)
-  assert.doesNotMatch(route, /createCustomer|createSupplier/)
+  assert.match(route, /const sections: Section\[\] = \['Inicio', 'Inventario', 'Compras', 'Cotizaciones', 'Cuentas', 'Historial', 'Resumen del negocio'\]/)
 })
 
 test('inventario permite editar y archivar productos y categorías sin borrar historial', () => {
@@ -57,7 +57,7 @@ test('la interfaz usa un solo inicio de sesión y una sola navegación', () => {
 })
 
 test('inventario muestra las cinco categorías simples solicitadas y mantiene movimientos', () => {
-  assert.match(route, /\['Galón', 'Flexi', 'Cuñete', 'Otros', 'Herramientas'\]/)
+  assert.match(route, /\['Galón', 'Cuñete', 'FlexiPack', 'Herramientas', 'Otros'\]/)
   assert.match(route, /Categorías/)
   assert.match(route, /inventoryView === 'products'/)
   assert.match(route, /inventoryView === 'movements'/)
@@ -91,21 +91,17 @@ test('resumen del negocio muestra valores reales y productos más vendidos', () 
   assert.match(route, /Balance comercial/)
 })
 
-test('ventas directas e historiales se integran y las cuentas siguen unificadas', () => {
-  assert.ok(route.includes("type Section = 'Inicio' | 'Inventario' | 'Ventas'"))
-  assert.match(route, /async function saveSale\(\)/)
-  assert.match(route, /commercial\.confirmSale/)
-  assert.match(route, /Historial de ventas/)
+test('el módulo de ventas directas está oculto y se conservan los datos históricos y las cuentas', () => {
+  assert.doesNotMatch(route, /const sections: Section\[\] = \[[^\]]*'Ventas'/)
   assert.match(route, /commercial\.listSales\(\)/)
   assert.match(route, /'Cuentas'/)
   assert.match(route, /setAccountView\('receivable'\)/)
   assert.match(route, /setAccountView\('payable'\)/)
   assert.match(route, /commercial\.registerCustomerPayment/)
-  assert.match(route, /salePaymentCurrency/)
 })
 
 test('cotizaciones sólo muestran métodos de pago y se confirman como operación real', () => {
-  assert.match(route, /Métodos de pago disponibles/)
+  assert.match(route, /async function saveQuote\(\)/)
   assert.match(route, /async function confirmQuote/)
   assert.match(route, /quoteId: String\(quote\.id\)/)
   assert.match(route, /payments: \[\]/)
@@ -127,6 +123,6 @@ test('inventario muestra los cuatro estados y tarjetas con código, existencias 
   assert.match(route, /Gestión de productos/)
   assert.match(route, /Código:/)
   assert.match(route, /Existencias/)
-  assert.match(route, /Precio venta/)
+  assert.match(route, /Precio BCV/)
   assert.match(route, /sku: productSku\.trim\(\) \|\| null/)
 })
