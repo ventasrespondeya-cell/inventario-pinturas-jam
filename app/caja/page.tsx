@@ -26,6 +26,7 @@ export default function CashPage() {
   const [cashCurrency, setCashCurrency] = useState<'USD' | 'VES'>('USD')
   const [openingFund, setOpeningFund] = useState('0')
   const [withdrawals, setWithdrawals] = useState('0')
+  const [withdrawalNote, setWithdrawalNote] = useState('')
   const [rows, setRows] = useState<Line[]>([emptyLine()])
   const [notes, setNotes] = useState('')
   const [closing, setClosing] = useState<Closing | null>(null)
@@ -56,10 +57,13 @@ export default function CashPage() {
       setClosing(current); setDate(current.closing_date); setCashier(current.cashier_name); setCashCurrency(current.cash_currency)
       setOpeningFund(String(current.opening_fund ?? 0)); setWithdrawals(String(current.withdrawals ?? 0))
       setRows((current.lines?.length ? current.lines : [emptyLine()]).map(x => ({ ...x, id: x.id || crypto.randomUUID(), zelle: x.zelle ?? '', binance: x.binance ?? '' })))
-      setNotes(current.notes ?? '')
+      const savedNotes = current.notes ?? ''
+      const withdrawalMatch = savedNotes.match(/(?:^|\\n)Salida provisional: ([^\\n]*)/)
+      setWithdrawalNote(withdrawalMatch?.[1] ?? '')
+      setNotes(savedNotes.replace(/(?:^|\\n)Salida provisional: [^\\n]*/, '').trim())
     } else {
       setClosing(null); setDate(today); setOpeningFund('0'); setWithdrawals('0')
-      setRows([emptyLine()]); setNotes('')
+      setRows([emptyLine()]); setNotes(''); setWithdrawalNote('')
     }
     setReady(true)
   }, [db, router, today])
@@ -82,14 +86,15 @@ export default function CashPage() {
       if (valid.some(r => num(r.quantity) <= 0 || [r.mobile, r.cash, r.usdt, r.zelle, r.binance].some(v => num(v) < 0))) throw new Error('Revisa las cantidades e importes. No pueden ser negativos ni tener cantidad cero.')
       if (!bcvRate || bcvRate <= 0) throw new Error('Registra la tasa BCV del día antes de cerrar caja.')
       if (!cashier.trim()) throw new Error('Indica el cajero responsable.')
-      if (num(openingFund) < 0 || num(withdrawals) < 0) throw new Error('El fondo y los retiros no pueden ser negativos.')
+      if (num(openingFund) < 0 || num(withdrawals) < 0) throw new Error('El fondo y la salida no pueden ser negativos.')
+      if (num(withdrawals) > 0 && !withdrawalNote.trim()) throw new Error('Escribe una nota breve para justificar la salida de dinero.')
       const payload = valid.map(({ quantity, description, mobile, pos, cash, usdt, zelle, binance }) => ({
         quantity, description: description.trim(), mobile: mobile || '0', pos: pos || '0', cash: cash || '0', usdt: usdt || '0', zelle: zelle || '0', binance: binance || '0',
       }))
       const { data, error: rpcError } = await db.rpc('jam_daily_closing_save', {
         p_closing_date: date, p_cashier_name: cashier.trim(), p_cash_currency: cashCurrency,
         p_opening_fund: openingFund || '0', p_withdrawals: withdrawals || '0',
-        p_lines: payload, p_notes: notes, p_finalize: finalize, p_bcv_rate: bcvRate,
+        p_lines: payload, p_notes: [notes.trim(), num(withdrawals) > 0 && withdrawalNote.trim() ? 'Salida provisional: ' + withdrawalNote.trim() : ''].filter(Boolean).join('\\n'), p_finalize: finalize, p_bcv_rate: bcvRate,
       })
       if (rpcError) throw rpcError
       setClosing(data as Closing)
@@ -104,7 +109,10 @@ export default function CashPage() {
     setClosing(item); setDate(item.closing_date); setCashier(item.cashier_name); setCashCurrency(item.cash_currency)
     setOpeningFund(String(item.opening_fund ?? 0)); setWithdrawals(String(item.withdrawals ?? 0))
     setRows((item.lines?.length ? item.lines : [emptyLine()]).map(x => ({ ...x, id: x.id || crypto.randomUUID(), zelle: x.zelle ?? '', binance: x.binance ?? '' })))
-    setNotes(item.notes ?? ''); if (item.bcv_rate) setBcvRate(Number(item.bcv_rate)); setError(''); setMessage('')
+    const savedNotes = item.notes ?? ''
+    const withdrawalMatch = savedNotes.match(/(?:^|\\n)Salida provisional: ([^\\n]*)/)
+    setWithdrawalNote(withdrawalMatch?.[1] ?? '')
+    setNotes(savedNotes.replace(/(?:^|\\n)Salida provisional: [^\\n]*/, '').trim()); if (item.bcv_rate) setBcvRate(Number(item.bcv_rate)); setError(''); setMessage('')
   }
 
   if (!ready) return <main className="grid min-h-screen place-items-center bg-slate-950 p-6 text-slate-200"><div className="text-center"><div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-4 border-slate-700 border-t-orange-500" /><p className="text-sm font-semibold">Preparando tu espacio de caja…</p></div></main>
@@ -175,14 +183,14 @@ export default function CashPage() {
           </div>
 
           <div className="p-4 sm:p-7">
-            <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-[10px] font-black uppercase tracking-[.2em] text-orange-600">01 / Registro</p><h3 className="mt-1 text-xl font-black">Detalle de ventas</h3></div>{editable && <button onClick={() => setRows(old => [...old, emptyLine()])} className="no-print rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-black text-white shadow-md shadow-orange-500/20 transition hover:bg-orange-600">＋ Agregar producto</button>}</div>
+            <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-[10px] font-black uppercase tracking-[.2em] text-orange-600">01 / Registro</p><h3 className="mt-1 text-xl font-black">Entradas de dinero</h3></div>{editable && <button onClick={() => setRows(old => [...old, emptyLine()])} className="no-print rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-black text-white shadow-md shadow-orange-500/20 transition hover:bg-orange-600" >＋ Agregar entrada</button>}</div>
             <div className="mt-4 overflow-hidden rounded-xl border border-slate-200">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[1050px] border-collapse text-sm">
-                  <thead><tr className="bg-slate-100 text-[10px] font-black uppercase tracking-wider text-slate-500"><th className="w-20 border-b border-slate-200 p-3 text-center">Cant.</th><th className="min-w-64 border-b border-slate-200 p-3 text-left">Descripción del producto</th><th className="w-32 border-b border-slate-200 p-3 text-right">Pago móvil · Bs.</th><th className="w-32 border-b border-slate-200 p-3 text-right">Efectivo · {cashLabel}</th><th className="w-32 border-b border-slate-200 p-3 text-right">USDT</th><th className="w-32 border-b border-slate-200 p-3 text-right">Zelle · $</th><th className="w-32 border-b border-slate-200 p-3 text-right">Binance · $</th>{editable && <th className="no-print w-12 border-b border-slate-200" />}</tr></thead>
+                  <thead><tr className="bg-slate-100 text-[10px] font-black uppercase tracking-wider text-slate-500"><th className="w-20 border-b border-slate-200 p-3 text-center">Cant.</th><th className="min-w-64 border-b border-slate-200 p-3 text-left">Concepto del ingreso</th><th className="w-32 border-b border-slate-200 p-3 text-right">Pago móvil · Bs.</th><th className="w-32 border-b border-slate-200 p-3 text-right">Efectivo · {cashLabel}</th><th className="w-32 border-b border-slate-200 p-3 text-right">USDT</th><th className="w-32 border-b border-slate-200 p-3 text-right">Zelle · $</th><th className="w-32 border-b border-slate-200 p-3 text-right">Binance · $</th>{editable && <th className="no-print w-12 border-b border-slate-200" />}</tr></thead>
                   <tbody>{rows.map((row, index) => <tr key={row.id} className="border-b border-slate-100 last:border-0 hover:bg-orange-50/30">
                     <td className="border-r border-slate-100 p-1.5"><input aria-label={'Cantidad fila ' + (index + 1)} value={row.quantity} disabled={!editable} onChange={e => updateRow(row.id, 'quantity', e.target.value)} inputMode="decimal" className="w-full rounded-lg bg-slate-50 px-2 py-2.5 text-center font-bold outline-none focus:bg-orange-50 focus:ring-1 focus:ring-orange-300 disabled:opacity-70" /></td>
-                    <td className="border-r border-slate-100 p-1.5"><input aria-label={'Producto fila ' + (index + 1)} placeholder="Nombre del producto" value={row.description} disabled={!editable} onChange={e => updateRow(row.id, 'description', e.target.value)} className="w-full rounded-lg bg-slate-50 px-3 py-2.5 font-semibold outline-none placeholder:font-normal placeholder:text-slate-400 focus:bg-orange-50 focus:ring-1 focus:ring-orange-300 disabled:opacity-70" /></td>
+                    <td className="border-r border-slate-100 p-1.5"><input aria-label={'Producto fila ' + (index + 1)} placeholder="Concepto del ingreso" value={row.description} disabled={!editable} onChange={e => updateRow(row.id, 'description', e.target.value)} className="w-full rounded-lg bg-slate-50 px-3 py-2.5 font-semibold outline-none placeholder:font-normal placeholder:text-slate-400 focus:bg-orange-50 focus:ring-1 focus:ring-orange-300 disabled:opacity-70" /></td>
                     {(['mobile', 'cash', 'usdt', 'zelle', 'binance'] as const).map(field => <td key={field} className="border-r border-slate-100 p-1.5 last:border-0"><input aria-label={field + ' fila ' + (index + 1)} placeholder="0,00" value={row[field]} disabled={!editable} onChange={e => updateRow(row.id, field, e.target.value)} inputMode="decimal" className="w-full rounded-lg bg-slate-50 px-2 py-2.5 text-right font-semibold tabular-nums outline-none placeholder:text-slate-300 focus:bg-orange-50 focus:ring-1 focus:ring-orange-300 disabled:opacity-70" /></td>)}
                     {editable && <td className="no-print p-1 text-center"><button aria-label="Eliminar fila" onClick={() => setRows(old => old.length > 1 ? old.filter(x => x.id !== row.id) : [emptyLine()])} className="rounded-lg px-2 py-1 text-lg font-bold text-slate-300 transition hover:bg-red-50 hover:text-red-600">×</button></td>}
                   </tr>)}</tbody>
@@ -193,10 +201,11 @@ export default function CashPage() {
 
             <div className="mt-8 grid gap-5 xl:grid-cols-[1fr_.85fr]">
               <section className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
-                <p className="text-[10px] font-black uppercase tracking-[.2em] text-orange-600">02 / Control de efectivo</p><h3 className="mt-1 text-lg font-black">Fondo inicial y retiros</h3>
+                <p className="text-[10px] font-black uppercase tracking-[.2em] text-orange-600">02 / Control de efectivo</p><h3 className="mt-1 text-lg font-black">Fondo inicial y salida provisional</h3>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Fondo inicial · {cashLabel}<input value={openingFund} disabled={!editable} onChange={e => setOpeningFund(e.target.value)} inputMode="decimal" className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-xl font-black tabular-nums outline-none focus:border-orange-400 disabled:opacity-70" /></label>
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Retiros · {cashLabel}<input value={withdrawals} disabled={!editable} onChange={e => setWithdrawals(e.target.value)} inputMode="decimal" className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-xl font-black tabular-nums outline-none focus:border-orange-400 disabled:opacity-70" /></label>
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Salida provisional · {cashLabel}<input value={withdrawals} disabled={!editable} onChange={e => setWithdrawals(e.target.value)} inputMode="decimal" placeholder="0,00" className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-xl font-black tabular-nums outline-none focus:border-orange-400 disabled:opacity-70" /></label>
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 sm:col-span-2">Nota de la salida<textarea rows={2} value={withdrawalNote} disabled={!editable} onChange={e => setWithdrawalNote(e.target.value)} placeholder="Indica brevemente para qué salió el dinero" className="mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm font-medium outline-none focus:border-orange-400 disabled:opacity-70" /></label>
                 </div>
               </section>
               <section className="rounded-2xl bg-slate-950 p-5 text-white shadow-lg shadow-slate-900/10">
