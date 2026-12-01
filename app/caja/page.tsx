@@ -76,10 +76,10 @@ export default function CashPage() {
   async function save(finalize: boolean) {
     setBusy(true); setError(''); setMessage('')
     try {
-      const valid = rows.filter(r => r.description.trim() || r.mobile || r.pos || r.cash || r.usdt)
+      const valid = rows.filter(r => r.description.trim() || r.mobile || r.cash || r.usdt || r.zelle || r.binance)
       if (!valid.length) throw new Error('Agrega al menos un producto al detalle.')
       if (valid.some(r => !r.description.trim())) throw new Error('Completa la descripción de cada fila que tenga importes.')
-      if (valid.some(r => num(r.quantity) <= 0 || [r.mobile, r.pos, r.cash, r.usdt].some(v => num(v) < 0))) throw new Error('Revisa las cantidades e importes. No pueden ser negativos ni tener cantidad cero.')
+      if (valid.some(r => num(r.quantity) <= 0 || [r.mobile, r.cash, r.usdt, r.zelle, r.binance].some(v => num(v) < 0))) throw new Error('Revisa las cantidades e importes. No pueden ser negativos ni tener cantidad cero.')
       if (!bcvRate || bcvRate <= 0) throw new Error('Registra la tasa BCV del día antes de cerrar caja.')
       if (!cashier.trim()) throw new Error('Indica el cajero responsable.')
       if (num(openingFund) < 0 || num(withdrawals) < 0) throw new Error('El fondo y los retiros no pueden ser negativos.')
@@ -104,7 +104,7 @@ export default function CashPage() {
     setClosing(item); setDate(item.closing_date); setCashier(item.cashier_name); setCashCurrency(item.cash_currency)
     setOpeningFund(String(item.opening_fund ?? 0)); setWithdrawals(String(item.withdrawals ?? 0))
     setRows((item.lines?.length ? item.lines : [emptyLine()]).map(x => ({ ...x, id: x.id || crypto.randomUUID() })))
-    setNotes(item.notes ?? ''); setError(''); setMessage('')
+    setNotes(item.notes ?? ''); if (item.bcv_rate) setBcvRate(Number(item.bcv_rate)); setError(''); setMessage('')
   }
 
   if (!ready) return <main className="grid min-h-screen place-items-center bg-slate-950 p-6 text-slate-200"><div className="text-center"><div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-4 border-slate-700 border-t-orange-500" /><p className="text-sm font-semibold">Preparando tu espacio de caja…</p></div></main>
@@ -132,8 +132,8 @@ export default function CashPage() {
         <section className="no-print mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-2xl bg-slate-950 p-4 text-white shadow-sm"><p className="text-[10px] font-bold uppercase tracking-[.18em] text-slate-400">Estado del cierre</p><div className="mt-2 flex items-center justify-between"><strong className="text-xl">{closing?.status === 'closed' ? 'Finalizado' : closing ? 'En borrador' : 'Sin guardar'}</strong><span className={'rounded-full px-2.5 py-1 text-[10px] font-black uppercase ' + (closing?.status === 'closed' ? 'bg-emerald-400/15 text-emerald-300' : 'bg-orange-400/15 text-orange-300')}>{closing?.status === 'closed' ? 'Cerrado' : 'En proceso'}</span></div></div>
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-[10px] font-bold uppercase tracking-[.18em] text-slate-400">Pago móvil</p><p className="mt-2 text-2xl font-black tabular-nums">{money(totals.mobile)}</p><p className="mt-1 text-xs text-slate-500">Total registrado en bolívares</p></div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-[10px] font-bold uppercase tracking-[.18em] text-slate-400">Punto de venta</p><p className="mt-2 text-2xl font-black tabular-nums">{money(totals.pos)}</p><p className="mt-1 text-xs text-slate-500">Total registrado en bolívares</p></div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-[10px] font-bold uppercase tracking-[.18em] text-slate-400">Efectivo + USDT</p><p className="mt-2 text-2xl font-black tabular-nums">{money(totals.cash, cashCurrency)} <span className="text-base text-pink-600">· {money(totals.usdt, 'USDT')}</span></p><p className="mt-1 text-xs text-slate-500">Montos separados por moneda</p></div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-[10px] font-bold uppercase tracking-[.18em] text-slate-400">Tasa BCV</p><p className="mt-2 text-2xl font-black tabular-nums">{bcvRate?.toFixed(2) ?? '—'}</p><p className="mt-1 text-xs text-slate-500">Bs. por dólar</p></div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-[10px] font-bold uppercase tracking-[.18em] text-slate-400">Total dólares / cripto</p><p className="mt-2 text-xl font-black">{money(totals.cash,'USD')}</p><p className="text-xs text-slate-500">USDT {money(totals.usdt,'USDT')} · Zelle {money(totals.zelle,'USD')} · Binance {money(totals.binance,'USD')}</p></div>
         </section>
 
         <section className="print-sheet overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_12px_40px_rgba(15,23,42,.06)]">
@@ -161,7 +161,7 @@ export default function CashPage() {
                     {(['mobile', 'cash', 'usdt', 'zelle', 'binance'] as const).map(field => <td key={field} className="border-r border-slate-100 p-1.5 last:border-0"><input aria-label={field + ' fila ' + (index + 1)} placeholder="0,00" value={row[field]} disabled={!editable} onChange={e => updateRow(row.id, field, e.target.value)} inputMode="decimal" className="w-full rounded-lg bg-slate-50 px-2 py-2.5 text-right font-semibold tabular-nums outline-none placeholder:text-slate-300 focus:bg-orange-50 focus:ring-1 focus:ring-orange-300 disabled:opacity-70" /></td>)}
                     {editable && <td className="no-print p-1 text-center"><button aria-label="Eliminar fila" onClick={() => setRows(old => old.length > 1 ? old.filter(x => x.id !== row.id) : [emptyLine()])} className="rounded-lg px-2 py-1 text-lg font-bold text-slate-300 transition hover:bg-red-50 hover:text-red-600">×</button></td>}
                   </tr>)}</tbody>
-                  <tfoot><tr className="bg-orange-50 text-sm font-black"><td colSpan={2} className="p-3 text-right text-[10px] uppercase tracking-wider text-slate-600">Totales automáticos</td><td className="p-3 text-right tabular-nums text-slate-900">{money(totals.mobile)}</td><td className="p-3 text-right tabular-nums text-slate-900">{money(totals.pos)}</td><td className="p-3 text-right tabular-nums text-slate-900">{money(totals.cash, cashCurrency)}</td><td className="p-3 text-right tabular-nums text-pink-700">{money(totals.usdt, 'USDT')}</td>{editable && <td className="no-print" />}</tr></tfoot>
+                  <tfoot><tr className="bg-orange-50 text-sm font-black"><td colSpan={2} className="p-3 text-right text-[10px] uppercase tracking-wider text-slate-600">Totales</td><td className="p-3 text-right">{money(totals.mobile)}</td><td className="p-3 text-right">{money(totals.cash,'USD')}</td><td className="p-3 text-right">{money(totals.usdt,'USDT')}</td><td className="p-3 text-right">{money(totals.zelle,'USD')}</td><td className="p-3 text-right">{money(totals.binance,'USD')}</td>{editable && <td className="no-print" />}</tr></tfoot>
                 </table>
               </div>
             </div>
@@ -178,9 +178,11 @@ export default function CashPage() {
                 <p className="text-[10px] font-black uppercase tracking-[.2em] text-orange-400">03 / Resumen</p><h3 className="mt-1 text-lg font-black">Arqueo por método de pago</h3>
                 <div className="mt-4 space-y-3">
                   <div className="flex items-center justify-between border-b border-white/10 pb-3"><span className="text-sm text-slate-300">Pago móvil</span><strong className="tabular-nums">{money(totals.mobile)}</strong></div>
-                  <div className="flex items-center justify-between border-b border-white/10 pb-3"><span className="text-sm text-slate-300">Punto de venta</span><strong className="tabular-nums">{money(totals.pos)}</strong></div>
-                  <div className="flex items-center justify-between border-b border-white/10 pb-3"><span className="text-sm text-slate-300">Efectivo · {cashLabel}</span><strong className="tabular-nums">{money(totals.cash, cashCurrency)}</strong></div>
-                  <div className="flex items-center justify-between"><span className="text-sm text-slate-300">USDT</span><strong className="tabular-nums text-pink-300">{money(totals.usdt, 'USDT')}</strong></div>
+                  <div className="flex items-center justify-between border-b border-white/10 pb-3"><span className="text-sm text-slate-300">Dólares ($)</span><strong className="tabular-nums">{money(totals.cash,'USD')}</strong></div>
+                  <div className="flex items-center justify-between border-b border-white/10 pb-3"><span className="text-sm text-slate-300">USDT</span><strong className="tabular-nums">{money(totals.usdt,'USDT')}</strong></div>
+                  <div className="flex items-center justify-between border-b border-white/10 pb-3"><span className="text-sm text-slate-300">Zelle</span><strong className="tabular-nums">{money(totals.zelle,'USD')}</strong></div>
+                  <div className="flex items-center justify-between"><span className="text-sm text-slate-300">Binance</span><strong className="tabular-nums">{money(totals.binance,'USD')}</strong></div>
+                  <div className="mt-3 border-t border-white/10 pt-3 text-xs text-slate-300">Tasa BCV: {bcvRate?.toFixed(2)} Bs/USD · Pago móvil: {money(totals.mobile)}</div>
                 </div>
               </section>
             </div>
