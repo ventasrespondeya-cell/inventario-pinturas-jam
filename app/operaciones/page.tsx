@@ -751,7 +751,7 @@ export default function OperationsPage() {
     }
     return [...totals.values()].sort((a,b) => b.quantity - a.quantity).slice(0,5)
   }, [reportClosings])
-  const reportIncome = useMemo(() => reportClosings.reduce((total, closing) => {
+  const reportIncome = useMemo(() => reportClosings.reduce<{ usd: number; ves: number }>((total, closing) => {
     const cash = Number(closing.total_cash ?? 0)
     const mobileAndPos = Number(closing.total_mobile ?? 0) + Number(closing.total_pos ?? 0)
     const usdPayments = Number(closing.total_usdt ?? 0) + Number(closing.total_zelle ?? 0) + Number(closing.total_binance ?? 0)
