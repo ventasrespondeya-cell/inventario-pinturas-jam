@@ -683,6 +683,48 @@ export default function OperationsPage() {
     setMessage('Tasa BCV guardada para hoy.')
   }
 
+  async function downloadFullExcel() {
+    setExporting(true); setMessage('')
+    const tables = [
+      ['Productos','jam_products'],['Categorías','jam_categories'],['Existencias','jam_stock_balances'],['Movimientos inventario','jam_inventory_movements'],
+      ['Proveedores','jam_suppliers'],['Compras','jam_purchases'],['Detalle compras','jam_purchase_lines'],['Recepciones compras','jam_purchase_receipts'],['Detalle recepciones','jam_purchase_receipt_lines'],['Cuentas por pagar','jam_supplier_payables'],['Pagos proveedores','jam_supplier_payments'],
+      ['Clientes','jam_customers'],['Ventas','jam_sales'],['Detalle ventas','jam_sale_lines'],['Cobros ventas','jam_sale_payments'],['Cuentas por cobrar','jam_receivables'],['Abonos clientes','jam_customer_payments'],
+      ['Cotizaciones','jam_quotes'],['Detalle cotizaciones','jam_quote_lines'],['Tasas BCV','jam_exchange_rates'],['Métodos de pago','jam_payment_methods'],['Cierres de caja','jam_daily_closings'],['Sesiones caja','jam_cash_sessions'],['Movimientos caja','jam_cash_movements'],['Documentos','jam_commercial_documents'],['Auditoría','jam_system_audit'],
+    ] as const
+    const sheets: Array<{name:string; rows:Row[]}> = []
+    const warnings: string[] = []
+    try {
+      for (const [label, table] of tables) {
+        const { data, error } = await db.from(table as never).select('*').limit(10000) as {data: unknown[] | null; error: {message:string} | null}
+        if (error) { warnings.push(label + ': ' + error.message); continue }
+        sheets.push({ name: label, rows: (data ?? []) as Row[] })
+      }
+      if (!sheets.length) throw new Error('No se pudieron leer tablas para el informe. Revisa los permisos de tu usuario.')
+      if (warnings.length) sheets.push({name:'Avisos',rows:warnings.map(message=>({detalle:message}))})
+      const xmlEscape = (value: unknown) => String(value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;')
+      const cell = (value: unknown) => {
+        const raw = value == null ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value)
+        const numeric = typeof value === 'number' || (typeof value === 'string' && raw.trim() !== '' && /^-?\\d+(?:\\.\\d+)?$/.test(raw))
+        return '<Cell><Data ss:Type="' + (numeric ? 'Number' : 'String') + '">' + xmlEscape(raw) + '</Data></Cell>'
+      }
+      const sheetXml = sheets.map(sheet => {
+        const keys = [...new Set(sheet.rows.flatMap(row=>Object.keys(row)))]
+        const header = keys.length ? '<Row>' + keys.map(cell).join('') + '</Row>' : '<Row><Cell><Data ss:Type="String">Sin registros</Data></Cell></Row>'
+        const body = sheet.rows.map(row=>'<Row>'+keys.map(key=>cell(row[key])).join('')+'</Row>').join('')
+        const safeName = sheet.name.slice(0,31).replace(/[\\\\/?*:[\\]]/g,' ')
+        return '<Worksheet ss:Name="' + xmlEscape(safeName) + '"><Table>' + header + body + '</Table></Worksheet>'
+      }).join('')
+      const workbook = '<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">' + sheetXml + '</Workbook>'
+      const blob = new Blob(['\\uFEFF', workbook], {type:'application/vnd.ms-excel;charset=utf-8'})
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url; link.download = 'Informe_Completo_Pinturas_JAM_' + new Date().toISOString().slice(0,10) + '.xls'
+      document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url)
+      setMessage('Informe Excel generado con ' + sheets.length + ' hojas.' + (warnings.length ? ' Algunas hojas no se pudieron leer; revisa la hoja Avisos.' : ''))
+    } catch (e) { setMessage(errorText(e)) }
+    finally { setExporting(false) }
+  }
+
   if (ready && user && bcvRequired) return <main className="grid min-h-screen place-items-center bg-[#f3f5f8] p-5"><section className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-xl"><p className="text-xs font-black tracking-[.2em] text-orange-600">PINTURAS JAM</p><h1 className="mt-2 text-2xl font-black text-[#172b4d]">Tasa BCV del día</h1><p className="mt-2 text-sm text-slate-600">Registra la tasa oficial antes de comenzar. Se aplicará a cotizaciones, ventas y cierres de caja.</p><label className="mt-5 block text-sm font-semibold">1 USD equivale a (Bs.)<input autoFocus inputMode="decimal" value={bcvInput} onChange={e=>setBcvInput(e.target.value)} placeholder="Ej. 250,00" className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-4 text-2xl font-bold" /></label>{message && <p className="mt-3 text-sm text-red-600">{message}</p>}<button onClick={()=>void saveTodayRate()} disabled={busy} className="mt-5 w-full rounded-xl bg-orange-600 px-5 py-4 font-bold text-white disabled:opacity-50">{busy?'Guardando…':'Guardar tasa y entrar'}</button></section></main>
 
   if (!ready) return <main className="min-h-screen bg-slate-50 p-8 text-slate-700">Cargando sesión segura…</main>
@@ -868,7 +910,7 @@ export default function OperationsPage() {
       </div>
     </div>}
     {section === 'Resumen del negocio' && <div className="mt-5 space-y-5">
-      <div className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 p-4"><label className="text-sm">Desde<input type="date" value={reportFrom} onChange={e=>setReportFrom(e.target.value)} className="mt-1 block rounded-lg border border-slate-300 px-3 py-2" /></label><label className="text-sm">Hasta<input type="date" value={reportTo} onChange={e=>setReportTo(e.target.value)} className="mt-1 block rounded-lg border border-slate-300 px-3 py-2" /></label><button onClick={()=>void load()} disabled={busy||reportFrom>reportTo} className="rounded-lg bg-orange-600 px-4 py-2 font-semibold text-white">Actualizar resumen</button></div>
+      <div className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 p-4"><label className="text-sm">Desde<input type="date" value={reportFrom} onChange={e=>setReportFrom(e.target.value)} className="mt-1 block rounded-lg border border-slate-300 px-3 py-2" /></label><label className="text-sm">Hasta<input type="date" value={reportTo} onChange={e=>setReportTo(e.target.value)} className="mt-1 block rounded-lg border border-slate-300 px-3 py-2" /></label><button onClick={()=>void load()} disabled={busy||reportFrom>reportTo} className="rounded-lg bg-orange-600 px-4 py-2 font-semibold text-white">Actualizar resumen</button><button type="button" onClick={()=>void downloadFullExcel()} disabled={exporting} className="rounded-lg bg-[#10264b] px-4 py-2 font-semibold text-white disabled:opacity-50">{exporting?'Preparando Excel…':'Descargar informe completo Excel'}</button></div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[{label:'Ventas confirmadas',usd:sumCurrency(reportSales,'total','USD'),ves:sumCurrency(reportSales,'total','VES')},{label:'Compras registradas',usd:sumCurrency(reportPurchases,'total','USD'),ves:sumCurrency(reportPurchases,'total','VES')},{label:'Por cobrar',usd:sumCurrency(reportReceivables,'balance','USD'),ves:sumCurrency(reportReceivables,'balance','VES')},{label:'Por pagar',usd:sumCurrency(reportPayables,'balance','USD'),ves:sumCurrency(reportPayables,'balance','VES')}].map(x=><div key={x.label} className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-sm text-slate-500">{x.label}</p><p className="mt-2 text-lg font-bold">USD {x.usd.toFixed(2)}</p><p className="mt-1 text-sm text-slate-500">VES {x.ves.toFixed(2)}</p></div>)}</div>
       <div className="grid gap-4 lg:grid-cols-2"><div className="rounded-xl border border-slate-200 p-4"><h2 className="font-semibold">Productos más vendidos</h2><p className="mt-1 text-xs text-slate-500">Unidades confirmadas en el período.</p>{topSellingProducts.length ? <div className="mt-3 space-y-3">{topSellingProducts.map((p,i)=><div key={p.name} className="flex justify-between border-b border-slate-100 pb-2 text-sm"><span>{i+1}. {p.name}</span><strong>{p.quantity.toLocaleString('es-VE')} uds.</strong></div>)}</div> : <p className="mt-3 text-sm text-slate-500">Sin ventas confirmadas en este período.</p>}</div><div className="rounded-xl border border-slate-200 p-4"><h2 className="font-semibold">Balance comercial</h2><p className="mt-1 text-xs text-slate-500">Ventas menos compras; no es utilidad neta ni incluye gastos operativos.</p><div className="mt-4 space-y-3"><div className="flex justify-between text-sm"><span>USD</span><strong>{(sumCurrency(reportSales,'total','USD')-sumCurrency(reportPurchases,'total','USD')).toFixed(2)}</strong></div><div className="flex justify-between text-sm"><span>VES</span><strong>{(sumCurrency(reportSales,'total','VES')-sumCurrency(reportPurchases,'total','VES')).toFixed(2)}</strong></div><p className="border-t border-slate-100 pt-3 text-xs text-slate-500">Eventos pendientes de caja: {reportCashPending}</p></div></div></div>
     </div>}    {message && <p role="status" className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{message}</p>}
