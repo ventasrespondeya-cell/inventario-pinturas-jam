@@ -724,14 +724,14 @@ export default function OperationsPage() {
       const xmlEscape = (value: unknown) => String(value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;')
       const cell = (value: unknown) => {
         const raw = value == null ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value)
-        const numeric = typeof value === 'number' || (typeof value === 'string' && raw.trim() !== '' && /^-?\\d+(?:\\.\\d+)?$/.test(raw))
+        const numeric = typeof value === 'number' || (typeof value === 'string' && raw.trim() !== '' && /^-?\d+(?:\.\d+)?$/.test(raw))
         return '<Cell><Data ss:Type="' + (numeric ? 'Number' : 'String') + '">' + xmlEscape(raw) + '</Data></Cell>'
       }
       const sheetXml = sheets.map(sheet => {
         const keys = [...new Set(sheet.rows.flatMap(row=>Object.keys(row)))]
         const header = keys.length ? '<Row>' + keys.map(cell).join('') + '</Row>' : '<Row><Cell><Data ss:Type="String">Sin registros</Data></Cell></Row>'
         const body = sheet.rows.map(row=>'<Row>'+keys.map(key=>cell(row[key])).join('')+'</Row>').join('')
-        const safeName = sheet.name.slice(0,31).replace(/[\\\\/?*:[\\]]/g,' ')
+        const safeName = sheet.name.slice(0,31).replace(/[\\/?*:[\]]/g,' ')
         return '<Worksheet ss:Name="' + xmlEscape(safeName) + '"><Table>' + header + body + '</Table></Worksheet>'
       }).join('')
       const workbook = '<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">' + sheetXml + '</Workbook>'
