@@ -47,7 +47,9 @@ declare
   v_product uuid;
   v_warehouse uuid;
   v_new_snapshot jsonb := '{}'::jsonb;
+  v_raw_snapshot jsonb := '{}'::jsonb;
   v_old_snapshot jsonb := '{}'::jsonb;
+  v_sales_qty numeric(18,6) := 0;
   v_key text;
   v_delta numeric(18,6);
   v_balance public.jam_stock_balances;
@@ -85,10 +87,10 @@ begin
     if v_product is null or not exists(select 1 from public.jam_products p where p.id=v_product and p.business_id=b and p.active) then
       raise exception 'Selecciona un producto activo del inventario para: %',description;
     end if;
-    v_new_snapshot:=jsonb_set(
-      v_new_snapshot,
+    v_raw_snapshot:=jsonb_set(
+      v_raw_snapshot,
       array[v_product::text],
-      to_jsonb(coalesce((v_new_snapshot->>v_product::text)::numeric,0)+qty),
+      to_jsonb(coalesce((v_raw_snapshot->>v_product::text)::numeric,0)+qty),
       true
     );
     v_mobile:=v_mobile+mobile; v_zelle:=v_zelle+zelle; v_binance:=v_binance+binance;
@@ -129,6 +131,24 @@ begin
   end if;
 
   if p_finalize then
+    -- La venta confirmada desde una cotización ya descontó su inventario.
+    -- Caja diaria descuenta únicamente las unidades aún no descontadas para ese día.
+    v_new_snapshot:='{}'::jsonb;
+    for v_key in select jsonb_object_keys(v_raw_snapshot) loop
+      select coalesce(sum(sl.quantity),0) into v_sales_qty
+      from public.jam_sale_lines sl
+      join public.jam_sales s on s.id=sl.sale_id and s.business_id=sl.business_id
+      where s.business_id=b
+        and sl.product_id=v_key::uuid
+        and s.status not in ('cancelled','reversed')
+        and (s.created_at at time zone 'America/Caracas')::date=p_closing_date;
+      v_new_snapshot:=jsonb_set(
+        v_new_snapshot,
+        array[v_key],
+        to_jsonb(greatest((v_raw_snapshot->>v_key)::numeric-v_sales_qty,0)),
+        true
+      );
+    end loop;
     select id into v_warehouse from public.jam_warehouses
     where business_id=b and active order by created_at limit 1;
     if v_warehouse is null then raise exception 'No hay un depósito activo para descontar el inventario'; end if;
