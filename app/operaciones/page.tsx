@@ -63,7 +63,6 @@ export default function OperationsPage() {
   const [warehouses, setWarehouses] = useState<Row[]>([])
   const [paymentMethods, setPaymentMethods] = useState<Row[]>([])
   const [saleWarehouse, setSaleWarehouse] = useState('')
-  const [saleCustomer, setSaleCustomer] = useState('')
   const [salePaymentMethod, setSalePaymentMethod] = useState('')
   const [salePaymentCurrency, setSalePaymentCurrency] = useState<Currency>('USD')
   const [saleCurrency] = useState<Currency>('USD')
