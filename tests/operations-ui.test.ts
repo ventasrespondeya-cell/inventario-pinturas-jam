@@ -91,10 +91,9 @@ test('resumen del negocio muestra valores reales y productos más vendidos', () 
   assert.match(route, /Balance comercial/)
 })
 
-test('las ventas reales del historial y reportes provienen de cierres de caja; se conservan las cuentas', () => {
+test('el historial de ventas y reportes consulta operaciones comerciales y conserva las cuentas', () => {
   assert.match(route, /const sections: Section\[\]/)
-  assert.match(route, /listCashSales/)
-  assert.match(route, /jam_daily_closings/)
+  assert.match(route, /commercial\.listSales/)
   assert.match(route, /Cuentas/)
   assert.match(route, /setAccountView/)
   assert.match(route, /registerCustomerPayment/)
