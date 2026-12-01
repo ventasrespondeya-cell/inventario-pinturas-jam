@@ -20,3 +20,12 @@ test('daily cash closing screen provides draft save and final close actions', ()
   const source = readFileSync(join(root, 'app/caja/page.tsx'), 'utf8')
   for (const label of ['Cierre diario de caja','Guardar borrador','Finalizar cierre del día']) assert.ok(source.includes(label))
 })
+
+test('daily cash income rows select products from the active inventory catalog', () => {
+  const source = readFileSync(join(root, 'app/caja/page.tsx'), 'utf8')
+  assert.match(source, /new CatalogService\(db\)/)
+  assert.match(source, /catalog\.listProducts\(\)/)
+  assert.match(source, /aria-label=\{'Producto fila '/)
+  assert.match(source, /Seleccionar producto/)
+  assert.doesNotMatch(source, /Concepto del ingreso/)
+})
