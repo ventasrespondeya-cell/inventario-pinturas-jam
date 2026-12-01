@@ -15,7 +15,7 @@ import type { User } from '@supabase/supabase-js'
 type Section = 'Inicio' | 'Inventario' | 'Ventas' | 'Compras' | 'Cotizaciones' | 'Cuentas' | 'Historial' | 'Resumen del negocio'
 const fixedCategoryNames = ['Galón', 'Cuñete', 'FlexiPack', 'Herramientas', 'Otros']
 type Row = Record<string, unknown>
-const sections: Section[] = ['Inicio', 'Inventario', 'Ventas', 'Compras', 'Cotizaciones', 'Cuentas', 'Historial', 'Resumen del negocio']
+const sections: Section[] = ['Inicio', 'Inventario', 'Compras', 'Cotizaciones', 'Cuentas', 'Historial', 'Resumen del negocio']
 const errorText = (e: unknown) => e instanceof Error ? e.message : 'Ocurrió un error inesperado.'
 const pretty = (v: unknown) => v == null || v === '' ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v)
 const localDate = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`
@@ -809,7 +809,7 @@ export default function OperationsPage() {
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <button type="button" onClick={() => { setSection('Inventario'); setInventoryView('products') }} className="rounded-xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:border-orange-300 hover:shadow-md"><span className="text-2xl">▦</span><span className="mt-3 block text-base font-bold text-[#172b4d]">Inventario</span><span className="mt-1 block text-sm text-slate-500">Productos, precios y existencias.</span></button>
-        <button type="button" onClick={() => setSection('Ventas')} className="rounded-xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:border-orange-300 hover:shadow-md"><span className="text-2xl">↗</span><span className="mt-3 block text-base font-bold text-[#172b4d]">Ventas</span><span className="mt-1 block text-sm text-slate-500">Registrar ventas y consultar historial.</span></button>
+        
         <button type="button" onClick={() => setSection('Compras')} className="rounded-xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:border-orange-300 hover:shadow-md"><span className="text-2xl">＋</span><span className="mt-3 block text-base font-bold text-[#172b4d]">Compras</span><span className="mt-1 block text-sm text-slate-500">Registrar entradas de mercancía.</span></button>
         <a href="/caja" className="rounded-xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:border-orange-300 hover:shadow-md"><span className="text-2xl">＄</span><span className="mt-3 block text-base font-bold text-[#172b4d]">Caja y cierres</span><span className="mt-1 block text-sm text-slate-500">Movimientos, arqueo y cierre diario.</span></a>
         <button type="button" onClick={() => { setSection('Cuentas'); setAccountView('receivable') }} className="rounded-xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:border-orange-300 hover:shadow-md"><span className="text-2xl">◷</span><span className="mt-3 block text-base font-bold text-[#172b4d]">Clientes y saldos</span><span className="mt-1 block text-sm text-slate-500">Cuentas por cobrar y por pagar.</span></button>
