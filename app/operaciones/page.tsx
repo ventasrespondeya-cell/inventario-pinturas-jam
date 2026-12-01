@@ -73,6 +73,10 @@ export default function OperationsPage() {
   const [cartPrice, setCartPrice] = useState('')
   const [cart, setCart] = useState<CommercialLineInput[]>([])
   const [customerRows, setCustomerRows] = useState<Row[]>([])
+  const [customerFormOpen, setCustomerFormOpen] = useState(false)
+  const [newCustomerName, setNewCustomerName] = useState('')
+  const [newCustomerPhone, setNewCustomerPhone] = useState('')
+  const [newCustomerId, setNewCustomerId] = useState('')
   const [purchaseSuppliers, setPurchaseSuppliers] = useState<Row[]>([])
   const [purchaseProducts, setPurchaseProducts] = useState<Row[]>([])
   const [purchaseWarehouses, setPurchaseWarehouses] = useState<Row[]>([])
@@ -446,10 +450,9 @@ export default function OperationsPage() {
   }
 
   async function saveQuote() {
-    if (!saleCustomer) { setMessage('Selecciona el cliente de la cotización.'); return }
     if (!cart.length) { setMessage('Agrega productos antes de guardar la cotización.'); return }
     setBusy(true); setMessage('')
-    const result = await commercial.saveQuote({ customerId: saleCustomer || null, currency: saleCurrency, lines: cart, notes: saleNotes || null })
+    const result = await commercial.saveQuote({ customerId: null, currency: saleCurrency, lines: cart, notes: saleNotes || null })
     setBusy(false)
     if (!result.ok) { setMessage(result.error.message); return }
     setCart([]); setSaleNotes(''); setMessage('Cotización guardada correctamente.'); await load()
@@ -462,7 +465,7 @@ export default function OperationsPage() {
     if (!bcvRate || !bcvRateId) { setMessage('No hay una tasa BCV registrada para hoy.'); return }
     setBusy(true); setMessage('')
     const result = await commercial.confirmSale({
-      idempotencyKey: crypto.randomUUID(), customerId: saleCustomer || null, warehouseId: saleWarehouse,
+      idempotencyKey: crypto.randomUUID(), customerId: null, warehouseId: saleWarehouse,
       currency: 'USD', exchangeRate: String(bcvRate), exchangeRateId: bcvRateId, lines: cart,
       payments: [{ amount: salePaymentCurrency === 'VES' ? (Number(documentTotal()) * bcvRate).toFixed(2) : documentTotal(), currency: salePaymentCurrency, exchangeRate: String(bcvRate), method: salePaymentMethod, paymentDate: new Date().toISOString().slice(0, 10) }],
       notes: saleNotes || null,
@@ -540,6 +543,18 @@ export default function OperationsPage() {
     if (!result.ok) { setMessage(result.error.message); return }
     setMessage('Recepción registrada: las cantidades recibidas entraron al inventario y se actualizó la cuenta por pagar.')
     await openPurchase(String(purchaseDetail.id)); await load()
+  }
+
+  async function createCustomer() {
+    if (!newCustomerName.trim()) { setMessage('Escribe el nombre del cliente.'); return }
+    setBusy(true); setMessage('')
+    const result = await commercial.saveCustomer({ name: newCustomerName.trim(), identificationNumber: newCustomerId.trim() || null, phone: newCustomerPhone.trim() || null, creditEnabled: false, active: true })
+    setBusy(false)
+    if (!result.ok) { setMessage(result.error.message); return }
+    const refreshed = await commercial.listCustomers()
+    if (refreshed.ok) setCustomerRows(refreshed.data as Row[])
+    setNewCustomerName(''); setNewCustomerId(''); setNewCustomerPhone(''); setCustomerFormOpen(false)
+    setMessage('Cliente creado correctamente.')
   }
 
   async function registerCustomerPayment() {
@@ -777,7 +792,7 @@ export default function OperationsPage() {
       <form onSubmit={addCartLine} className="grid gap-3 rounded-xl bg-slate-50 p-4 md:grid-cols-4"><label className="text-sm md:col-span-2">Producto<select required value={cartProduct} onChange={e=>{setCartProduct(e.target.value);const p=saleProducts.find(x=>String(x.id)===e.target.value);setCartPrice(p?String(p.sale_price??''):'')}} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"><option value="">Seleccionar producto…</option>{saleProducts.map(p=><option key={String(p.id)} value={String(p.id)}>{String(p.name)}</option>)}</select></label><label className="text-sm">Cantidad<input required inputMode="decimal" value={cartQuantity} onChange={e=>setCartQuantity(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2" /></label><label className="text-sm">Precio unitario USD<input required inputMode="decimal" value={cartPrice} onChange={e=>setCartPrice(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2" /></label><button disabled={busy} className="rounded-lg border border-slate-300 bg-white px-4 py-2 font-semibold md:col-span-4">Agregar producto</button></form>
       {cart.length>0 && <div className="overflow-x-auto rounded-xl border border-slate-200"><table className="w-full text-sm"><thead className="bg-slate-50"><tr><th className="p-3 text-left">Producto</th><th className="p-3 text-right">Cantidad</th><th className="p-3 text-right">Precio USD</th><th className="p-3 text-right">Importe USD</th><th></th></tr></thead><tbody>{cart.map((line,i)=><tr key={line.productId + '-' + i} className="border-t"><td className="p-3">{line.description}</td><td className="p-3 text-right">{line.quantity}</td><td className="p-3 text-right">{line.unitPrice}</td><td className="p-3 text-right">{calculateDocument([{quantity:line.quantity,unitPrice:line.unitPrice}]).total}</td><td><button type="button" onClick={()=>setCart(c=>c.filter((_,j)=>j!==i))} className="text-red-700 underline">Quitar</button></td></tr>)}</tbody></table><div className="border-t bg-slate-50 p-4 text-right text-lg font-bold">Total USD {documentTotal()}</div></div>}
       <div className="grid gap-3 rounded-xl border border-slate-200 p-4 md:grid-cols-3"><label className="text-sm md:col-span-2">Cliente<select required value={saleCustomer} onChange={e=>setSaleCustomer(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"><option value="">Seleccionar cliente…</option>{customerRows.map(c=><option key={String(c.id)} value={String(c.id)}>{String(c.name)}</option>)}</select></label><div className="self-end rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">Moneda: <strong>USD</strong></div><label className="text-sm">Depósito de salida<select required value={saleWarehouse} onChange={e=>setSaleWarehouse(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"><option value="">Seleccionar depósito…</option>{warehouses.map(w=><option key={String(w.id)} value={String(w.id)}>{String(w.name)}</option>)}</select></label><label className="text-sm md:col-span-3">Notas (opcional)<input value={saleNotes} onChange={e=>setSaleNotes(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2" /></label></div>
-      <div className="flex flex-wrap gap-2"><button onClick={saveQuote} disabled={busy||!cart.length||!saleCustomer} className="rounded-lg bg-orange-600 px-5 py-2.5 font-semibold text-white disabled:opacity-50">Guardar cotización</button><button type="button" onClick={()=>setCart([])} className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 font-semibold">Vaciar cotización</button></div>
+      <div className="flex flex-wrap gap-2"><button onClick={saveQuote} disabled={busy||!cart.length} className="rounded-lg bg-orange-600 px-5 py-2.5 font-semibold text-white disabled:opacity-50">Guardar cotización</button><button type="button" onClick={()=>setCart([])} className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 font-semibold">Vaciar cotización</button></div>
       <p className="text-xs text-slate-500">La cotización no descuenta inventario ni registra cobros. Al confirmarla se descuenta mercancía y se crea la cuenta por cobrar; el cliente debe tener crédito autorizado.</p>
     </div>}
     {section === 'Compras' && <div className="mt-5 space-y-4">
