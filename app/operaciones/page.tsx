@@ -431,7 +431,7 @@ export default function OperationsPage() {
 
   async function deleteCategory(category: Row) {
     if (!user) return
-    if (!window.confirm(`¿Eliminar la categoría “${String(category.name)}”? Solo se podrá eliminar si no tiene productos asociados.`)) return
+    if (!window.confirm(`¿Estás seguro de que deseas eliminar la categoría “${String(category.name)}”? Esta acción no se puede deshacer. Si tiene productos asociados, no se permitirá eliminarla.`)) return
     setBusy(true); setMessage('')
     const result = await catalog.deleteCategory(String(category.id), { userId: user.id })
     setBusy(false)
@@ -833,14 +833,19 @@ export default function OperationsPage() {
          <label className="text-sm">Cantidad mínima<input required min="0" step="0.000001" type="number" value={minimumValue} onChange={(e) => setMinimumValue(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2" /></label>
          <button disabled={busy} className="self-end rounded-lg bg-[#172b4d] px-4 py-2 font-semibold text-white disabled:opacity-50">Guardar mínimo</button>
        </form></div>}
-      {inventoryView === 'categories' && <div className="max-w-3xl space-y-4"><form onSubmit={createCategory} className="mt-5 flex flex-wrap items-end gap-3 rounded-xl bg-slate-50 p-4">
+      {inventoryView === 'categories' && <div className="max-w-3xl space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><h2 className="text-xl font-extrabold tracking-tight text-slate-900">Categorías</h2><p className="mt-1 text-sm text-slate-500">Crea, edita o elimina las categorías de tus productos.</p></div>
+          <button type="button" onClick={() => { setEditingCategoryId(""); setCategoryName(""); setInventoryView('products') }} className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-[#172b4d] shadow-sm transition hover:border-orange-300 hover:bg-orange-50"><span aria-hidden="true">←</span> Volver al inventario</button>
+        </div>
+        <form onSubmit={createCategory} className="mt-2 flex flex-wrap items-end gap-3 rounded-xl bg-slate-50 p-4">
          <div className="w-full text-sm font-semibold">{editingCategoryId ? "Editar categoría" : "Administrar categorías"}</div>
         <label className="min-w-0 flex-1 text-sm font-medium">Nueva categoría
           <input required maxLength={80} value={categoryName} onChange={(e) => setCategoryName(e.target.value)} placeholder="Ej. Pinturas interiores" className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2" />
         </label>
         <button disabled={busy} className="rounded-lg border border-slate-300 bg-white px-4 py-2 font-semibold disabled:opacity-50">{editingCategoryId ? "Guardar cambios" : "Crear categoría"}</button>{editingCategoryId && <button type="button" onClick={() => { setEditingCategoryId(""); setCategoryName("") }} className="rounded-lg border border-slate-300 bg-white px-4 py-2">Cancelar</button>}
       </form>
-        <div className="mt-3 rounded-xl border border-slate-200 p-3"><p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Editar o eliminar categorías</p><div className="flex flex-wrap gap-2">{categories.map((c) => <div key={String(c.id)} className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs"><span className="font-semibold">{String(c.name)}</span><button type="button" onClick={() => { setEditingCategoryId(String(c.id)); setCategoryName(String(c.name)) }} className="font-semibold text-blue-700 underline">Editar</button><button type="button" onClick={() => void deleteCategory(c)} disabled={busy} className="font-semibold text-red-700 underline">Eliminar</button></div>)}</div></div>
+        <div className="mt-3 rounded-xl border border-slate-200 p-3"><p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Editar o eliminar categorías</p><div className="flex flex-wrap gap-2">{categories.map((c) => <div key={String(c.id)} className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs"><span className="font-semibold">{String(c.name)}</span><button type="button" onClick={() => { setEditingCategoryId(String(c.id)); setCategoryName(String(c.name)) }} className="font-semibold text-blue-700 underline">Editar</button><button type="button" onClick={() => void deleteCategory(c)} disabled={busy} aria-label={`Eliminar categoría ${String(c.name)}`} className="rounded-lg border border-red-200 bg-white px-3 py-1.5 font-bold text-red-700 transition hover:bg-red-50 disabled:opacity-50">Eliminar</button></div>)}</div></div>
       </div>}
       {inventoryView === 'products' && <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
