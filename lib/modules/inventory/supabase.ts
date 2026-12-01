@@ -34,8 +34,16 @@ export class CatalogService {
     const { data, error } = await query;
     return dbError(error, data);
   }
+  async deleteProduct(productId: string, actor: Actor): Promise<Result<unknown>> {
+    const { data, error } = await this.db.rpc('jam_catalog_delete_product', { p_product_id: productId, p_actor_id: actor.userId });
+    return dbError(error, data);
+  }
   async setProductActive(productId: string, active: boolean, actor: Actor): Promise<Result<unknown>> {
     const { data, error } = await this.db.rpc('jam_catalog_set_product_active', { p_product_id: productId, p_active: active, p_actor_id: actor.userId });
+    return dbError(error, data);
+  }
+  async deleteCategory(categoryId: string, actor: Actor): Promise<Result<unknown>> {
+    const { data, error } = await this.db.rpc('jam_catalog_delete_category', { p_category_id: categoryId, p_actor_id: actor.userId });
     return dbError(error, data);
   }
   async setCategoryActive(categoryId: string, active: boolean, actor: Actor): Promise<Result<unknown>> {
