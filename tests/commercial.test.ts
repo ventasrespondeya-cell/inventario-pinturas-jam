@@ -10,3 +10,5 @@ test('multiplicación decimal exacta',()=>{assert.equal(multiply('123.456789','2
 test('valida cliente y correo',()=>{assert.equal(validateCustomer({name:'Cliente',email:'mal'}).length,1);assert.deepEqual(validateCustomer({name:'Cliente',email:'cliente@example.com',creditLimit:'100'}),[]);});
 test('valida venta y exige clave, depósito y líneas',()=>{assert.deepEqual(validateSale({warehouseId:uuid,currency:'USD',idempotencyKey:'sale-1',lines:[{productId:uuid,quantity:'2',unitPrice:'4'}],payments:[]}),[]);assert.ok(validateSale({warehouseId:'x',currency:'USD',idempotencyKey:'',lines:[],payments:[]}).length>=3);});
 test('valida cotización con snapshot BCV obligatorio',()=>{assert.deepEqual(validateQuote({currency:'VES',bcvRate:'930',exchangeRateId:uuid,effectiveDate:'2026-12-01',lines:[{productId:uuid,quantity:'1',unitPrice:'2'}]}),[]);assert.ok(validateQuote({currency:'USD',bcvRate:'0',exchangeRateId:'',effectiveDate:'',lines:[{productId:uuid,quantity:'1',unitPrice:'2'}]}).length>=3);});
+
+// Regression: quote save requires the BCV snapshot accepted by the database RPC.
