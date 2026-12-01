@@ -18,7 +18,7 @@ export class CatalogService {
     if (error) return dbError(error, data);
     const term = search.trim().toLocaleLowerCase('es');
     const filtered = term ? (data ?? []).filter((row) => String((row as Record<string, unknown>).name ?? '').toLocaleLowerCase('es').includes(term) || String((row as Record<string, unknown>).sku ?? '').toLocaleLowerCase('es').includes(term)) : data;
-    return dbError(null, filtered);
+    return success(filtered ?? []);
   }
   async saveProduct(input: ProductInput, actor: Actor): Promise<Result<unknown>> {
     const errors = validateProduct(input);
