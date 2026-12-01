@@ -175,7 +175,19 @@ export default function OperationsPage() {
     let mounted = true
     Promise.all([purchases.listSuppliers(), catalog.listProducts(), inventory.warehouses(), purchases.listPayables(), commercial.listPaymentMethods(), commercial.listReceivables(), commercial.listCustomers(), purchases.getExchangeRate(new Date().toISOString().slice(0,10))]).then(([suppliers, products, stockrooms, payables, methods, receivables, customers, rate]) => {
       if (!mounted) return
-      if (suppliers.ok) { setPurchaseSuppliers(suppliers.data as unknown as Row[]); if (!purchaseSupplier && suppliers.data[0]) setPurchaseSupplier(String((suppliers.data[0] as unknown as Row).id)) }
+      if (suppliers.ok) {
+        let supplierList = suppliers.data as unknown as Row[]
+        let generalSupplier = supplierList.find(x => String(x.name ?? '').trim().toLocaleLowerCase('es') === 'compra general')
+        if (!generalSupplier) {
+          const createdSupplier = await purchases.saveSupplier({ name: 'Compra general', active: true })
+          if (createdSupplier.ok) generalSupplier = createdSupplier.data as unknown as Row
+        }
+        if (generalSupplier) {
+          if (!supplierList.some(x => String(x.id) === String(generalSupplier?.id))) supplierList = [...supplierList, generalSupplier]
+          setPurchaseSupplier(String(generalSupplier.id))
+        }
+        setPurchaseSuppliers(supplierList)
+      }
       if (products.ok) setPurchaseProducts(products.data as Row[])
       if (stockrooms.ok) { setPurchaseWarehouses(stockrooms.data as Row[]); if (!receiptWarehouse && stockrooms.data[0]) setReceiptWarehouse(String((stockrooms.data[0] as Row).id)) }
       if (payables.ok) { setPayableRows(payables.data as unknown as Row[]); if (!selectedPayable && payables.data[0]) setSelectedPayable(String((payables.data[0] as unknown as Row).id)) }
