@@ -14,9 +14,11 @@ export class CatalogService {
   async listProducts(search = '', includeInactive = false): Promise<Result<unknown[]>> {
     let query = this.db.from('jam_products').select('id,sku,name,brand,category_id,presentation,unit,color,active,sale_price,bcv_price,created_at').order('name');
     if (!includeInactive) query = query.eq('active', true);
-    if (search.trim()) query = query.ilike('name', `%${search.trim().replace(/[%_,]/g, '')}%`);
     const { data, error } = await query;
-    return dbError(error, data);
+    if (error) return dbError(error, data);
+    const term = search.trim().toLocaleLowerCase('es');
+    const filtered = term ? (data ?? []).filter((row) => String((row as Record<string, unknown>).name ?? '').toLocaleLowerCase('es').includes(term) || String((row as Record<string, unknown>).sku ?? '').toLocaleLowerCase('es').includes(term)) : data;
+    return dbError(null, filtered);
   }
   async saveProduct(input: ProductInput, actor: Actor): Promise<Result<unknown>> {
     const errors = validateProduct(input);
