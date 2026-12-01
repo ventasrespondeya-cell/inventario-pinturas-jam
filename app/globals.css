@@ -24,3 +24,9 @@ button { cursor: pointer; }
 /* Enlaces de acciones rápidas y menú modal: misma presentación que los controles originales. */
 .modal-options a { background: white; border: 1px solid var(--line); border-radius: 10px; text-align: left; padding: 15px; display: flex; flex-direction: column; gap: 6px; text-decoration: none; }
 .modal-options a:hover { border-color: var(--orange); background: #fffaf7; }
+
+
+/* Controles sencillos y cómodos en pantallas táctiles. */
+select, input, textarea { max-width: 100%; }
+select { min-height: 44px; }
+@media (max-width: 720px) { select, input, textarea { font-size: 16px; } }
