@@ -204,7 +204,7 @@ export default function OperationsPage() {
       if (methods.ok) { const activeMethods = (methods.data as Row[]).filter(x => x.active !== false); setPaymentMethods(activeMethods); setSupplierPaymentMethods(activeMethods); if (!supplierPayMethod && activeMethods[0]) setSupplierPayMethod(String(activeMethods[0].name)); if (!customerPayMethod && activeMethods[0]) setCustomerPayMethod(String(activeMethods[0].name)) }
       if (receivables.ok) { const items = receivables.data as Row[]; setReportReceivables(items); if (!selectedReceivable && items[0]) setSelectedReceivable(String(items[0].id)) }
       if (customers.ok) setCustomerRows(customers.data as Row[])
-      if (rate.ok) { setBcvRate(Number(rate.data.rate)); setBcvRateId(String(rate.data.rateId)) }
+      if (rate.ok) { setBcvRate(Number(rate.data.rate)); setBcvRateId(String(rate.data.id)) }
     }).catch(e => setMessage(errorText(e)))
     return () => { mounted = false }
   }, [user, section, purchases, catalog, inventory, commercial])
@@ -212,7 +212,7 @@ export default function OperationsPage() {
   useEffect(() => {
     if (!user || section !== 'Inventario') return
     let mounted = true
-    purchases.getExchangeRate(localDate()).then(rate => { if (mounted && rate.ok) { setBcvRate(Number(rate.data.rate)); setBcvRateId(String(rate.data.rateId)) } })
+    purchases.getExchangeRate(localDate()).then(rate => { if (mounted && rate.ok) { setBcvRate(Number(rate.data.rate)); setBcvRateId(String(rate.data.id)) } })
     inventory.warehouses().then((result) => {
       if (!mounted) return
       if (result.ok) {
@@ -245,7 +245,7 @@ export default function OperationsPage() {
       if (c.ok) setCustomerRows(c.data as Row[])
       if (m.ok) setPaymentMethods((m.data as Row[]).filter(x => x.active !== false))
       const rate = await purchases.getExchangeRate(localDate())
-      if (rate.ok) { setBcvRate(Number(rate.data.rate)); setBcvRateId(String(rate.data.rateId)) }
+      if (rate.ok) { setBcvRate(Number(rate.data.rate)); setBcvRateId(String(rate.data.id)) }
     }).catch(e => setMessage(errorText(e)))
     return () => { mounted = false }
   }, [user, section, catalog, inventory, commercial, purchases])
