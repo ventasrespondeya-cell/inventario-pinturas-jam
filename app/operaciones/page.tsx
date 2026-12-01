@@ -12,10 +12,10 @@ import type { CommercialLineInput, Currency } from '@/lib/modules/commercial/typ
 import { PurchasesService } from '@/lib/modules/purchases'
 import type { User } from '@supabase/supabase-js'
 
-type Section = 'Inicio' | 'Inventario' | 'Ventas' | 'Compras' | 'Cotizaciones' | 'Cuentas' | 'Resumen del negocio'
+type Section = 'Inicio' | 'Inventario' | 'Ventas' | 'Compras' | 'Cotizaciones' | 'Cuentas' | 'Historial' | 'Resumen del negocio'
 const fixedCategoryNames = ['Galón', 'Flexi', 'Cuñete', 'Otros', 'Herramientas']
 type Row = Record<string, unknown>
-const sections: Section[] = ['Inicio', 'Inventario', 'Ventas', 'Compras', 'Cotizaciones', 'Cuentas', 'Resumen del negocio']
+const sections: Section[] = ['Inicio', 'Inventario', 'Ventas', 'Compras', 'Cotizaciones', 'Cuentas', 'Historial', 'Resumen del negocio']
 const errorText = (e: unknown) => e instanceof Error ? e.message : 'Ocurrió un error inesperado.'
 const pretty = (v: unknown) => v == null || v === '' ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v)
 
@@ -98,6 +98,10 @@ export default function OperationsPage() {
   const [customerPayReference, setCustomerPayReference] = useState('')
   const [bcvRate, setBcvRate] = useState<number | null>(null)
   const [bcvRateId, setBcvRateId] = useState('')
+  const [bcvRequired, setBcvRequired] = useState(false)
+  const [bcvInput, setBcvInput] = useState('')
+  const [historySales, setHistorySales] = useState<Row[]>([])
+  const [historyPurchases, setHistoryPurchases] = useState<Row[]>([])
   const [supplierPayAmount, setSupplierPayAmount] = useState('')
   const [supplierPayMethod, setSupplierPayMethod] = useState('')
   const [supplierPayReference, setSupplierPayReference] = useState('')
@@ -172,7 +176,7 @@ export default function OperationsPage() {
   useEffect(() => {
     if (!user || (section !== 'Compras' && section !== 'Cuentas')) return
     let mounted = true
-    Promise.all([purchases.listSuppliers(), catalog.listProducts(), inventory.warehouses(), purchases.listPayables(), commercial.listPaymentMethods(), commercial.listReceivables(), commercial.listCustomers(), purchases.getExchangeRate(new Date().toISOString().slice(0,10))]).then(([suppliers, products, stockrooms, payables, methods, receivables, customers, rate]) => {
+    Promise.all([purchases.listSuppliers(), catalog.listProducts(), inventory.warehouses(), purchases.listPayables(), commercial.listPaymentMethods(), commercial.listReceivables(), commercial.listCustomers(), purchases.getExchangeRate(new Date().toISOString().slice(0,10))]).then(async ([suppliers, products, stockrooms, payables, methods, receivables, customers, rate]) => {
       if (!mounted) return
       if (suppliers.ok) {
         let supplierList = suppliers.data as unknown as Row[]
@@ -244,6 +248,12 @@ export default function OperationsPage() {
     setBusy(true); setMessage('')
     try {
       if (section === 'Inicio') { setRows([]); return }
+      if (section === 'Historial') {
+        const [sales, buys] = await Promise.all([commercial.listSales(reportFrom, reportTo), purchases.listPurchases({ from: reportFrom, to: reportTo })])
+        if (!sales.ok) throw new Error(sales.error.message)
+        if (!buys.ok) throw new Error(buys.error.message)
+        setHistorySales(sales.data as Row[]); setHistoryPurchases(buys.data as unknown as Row[]); setRows([]); return
+      }
       if (section === 'Ventas') {
         const sales = await commercial.listSales()
         if (!sales.ok) throw new Error(sales.error.message)
@@ -462,8 +472,10 @@ export default function OperationsPage() {
 
   async function saveQuote() {
     if (!cart.length) { setMessage('Agrega productos antes de guardar la cotización.'); return }
+    if (!bcvRate || !bcvRateId) { setMessage('Registra la tasa BCV del día antes de cotizar.'); return }
     setBusy(true); setMessage('')
-    const result = await commercial.saveQuote({ customerId: null, currency: saleCurrency, lines: cart, notes: saleNotes || null })
+    const quoteNotes = [saleNotes.trim(), 'Tasa BCV: '+bcvRate+' Bs/USD · Equivalente: Bs. '+(Number(documentTotal())*bcvRate).toFixed(2)].filter(Boolean).join(' | ')
+    const result = await commercial.saveQuote({ customerId: null, currency: saleCurrency, lines: cart, notes: quoteNotes, bcvRate: String(bcvRate), exchangeRateId: bcvRateId } as never)
     setBusy(false)
     if (!result.ok) { setMessage(result.error.message); return }
     setCart([]); setSaleNotes(''); setMessage('Cotización guardada correctamente.'); await load()
@@ -475,15 +487,18 @@ export default function OperationsPage() {
     if (!salePaymentMethod) { setMessage('Selecciona el método de pago utilizado.'); return }
     if (!bcvRate || !bcvRateId) { setMessage('No hay una tasa BCV registrada para hoy.'); return }
     setBusy(true); setMessage('')
+    const selectedMethod = paymentMethods.find(m => String(m.name) === salePaymentMethod)
+    const payCurrencies = Array.isArray(selectedMethod?.currencies) ? selectedMethod.currencies as string[] : ['USD']
+    const paymentCurrency: Currency = payCurrencies.includes('VES') && !payCurrencies.includes('USD') ? 'VES' : 'USD'
     const result = await commercial.confirmSale({
       idempotencyKey: crypto.randomUUID(), customerId: null, warehouseId: saleWarehouse,
       currency: 'USD', exchangeRate: String(bcvRate), exchangeRateId: bcvRateId, lines: cart,
-      payments: [{ amount: salePaymentCurrency === 'VES' ? (Number(documentTotal()) * bcvRate).toFixed(2) : documentTotal(), currency: salePaymentCurrency, exchangeRate: String(bcvRate), method: salePaymentMethod, paymentDate: new Date().toISOString().slice(0, 10) }],
+      payments: [{ amount: paymentCurrency === 'VES' ? (Number(documentTotal()) * bcvRate).toFixed(2) : documentTotal(), currency: paymentCurrency, exchangeRate: String(bcvRate), method: salePaymentMethod, paymentDate: new Date().toISOString().slice(0, 10) }],
       notes: saleNotes || null,
     })
     setBusy(false)
     if (!result.ok) { setMessage(result.error.message); return }
-    setCart([]); setSaleNotes(''); setSaleCustomer('')
+    setCart([]); setSaleNotes('')
     setMessage('Venta registrada. Se actualizó el inventario y quedó guardada en el historial.')
     await load()
   }
@@ -641,6 +656,31 @@ export default function OperationsPage() {
     }
     return filtered
   }, [rows, section, selectedCategory, selectedPresentation, inventoryRows, inventoryView, stockFilter])
+
+  useEffect(() => {
+    if (!user) return
+    let live = true
+    const today = new Date().toLocaleDateString('en-CA')
+    purchases.getExchangeRate(today).then(result => {
+      if (!live) return
+      if (result.ok) { setBcvRate(Number(result.data.rate)); setBcvRateId(String(result.data.id)); setBcvRequired(false) }
+      else { setBcvRate(null); setBcvRateId(''); setBcvRequired(true) }
+    }).catch(() => { if (live) setBcvRequired(true) })
+    return () => { live = false }
+  }, [user, purchases])
+
+  async function saveTodayRate() {
+    const value = Number(bcvInput.replace(',', '.'))
+    if (!user || !Number.isFinite(value) || value <= 0) { setMessage('Introduce una tasa BCV válida.'); return }
+    setBusy(true); setMessage('')
+    const { data, error } = await db.rpc('jam_inventory_save_bcv_rate', { p_rate: value, p_effective_at: new Date().toLocaleDateString('en-CA'), p_source: 'BCV oficial', p_actor_id: user.id })
+    setBusy(false)
+    if (error) { setMessage(error.message); return }
+    setBcvRate(Number((data as Row).rate)); setBcvRateId(String((data as Row).id)); setBcvRequired(false); setBcvInput('')
+    setMessage('Tasa BCV guardada para hoy.')
+  }
+
+  if (ready && user && bcvRequired) return <main className="grid min-h-screen place-items-center bg-[#f3f5f8] p-5"><section className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-xl"><p className="text-xs font-black tracking-[.2em] text-orange-600">PINTURAS JAM</p><h1 className="mt-2 text-2xl font-black text-[#172b4d]">Tasa BCV del día</h1><p className="mt-2 text-sm text-slate-600">Registra la tasa oficial antes de comenzar. Se aplicará a cotizaciones, ventas y cierres de caja.</p><label className="mt-5 block text-sm font-semibold">1 USD equivale a (Bs.)<input autoFocus inputMode="decimal" value={bcvInput} onChange={e=>setBcvInput(e.target.value)} placeholder="Ej. 250,00" className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-4 text-2xl font-bold" /></label>{message && <p className="mt-3 text-sm text-red-600">{message}</p>}<button onClick={()=>void saveTodayRate()} disabled={busy} className="mt-5 w-full rounded-xl bg-orange-600 px-5 py-4 font-bold text-white disabled:opacity-50">{busy?'Guardando…':'Guardar tasa y entrar'}</button></section></main>
 
   if (!ready) return <main className="min-h-screen bg-slate-50 p-8 text-slate-700">Cargando sesión segura…</main>
 
