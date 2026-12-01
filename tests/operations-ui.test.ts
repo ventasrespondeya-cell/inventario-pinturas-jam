@@ -100,13 +100,18 @@ test('las ventas reales del historial y reportes provienen de cierres de caja; s
   assert.match(route, /registerCustomerPayment/)
 })
 
-test('cotizaciones se guardan sin exigir cliente ni depósito y no se convierten en ventas', () => {
+test('cotizaciones se guardan sin cliente ni depósito y permiten convertirlas opcionalmente en ventas', () => {
   assert.match(route, /saveQuote/)
   assert.match(route, /Guardar cotización/)
-  assert.doesNotMatch(route, /confirmQuote/)
-  assert.doesNotMatch(route, /Confirmar operación/)
-  assert.doesNotMatch(route, /Cliente/)
+  assert.match(route, /Registrar venta/)
+  assert.match(route, /Confirmar y registrar venta/)
+  assert.match(route, /quoteSaleMode/)
+  assert.match(route, /value=\"cash\">Contado/)
+  assert.match(route, /value=\"credit\">Crédito/)
+  assert.match(route, /quoteId: String\(quote\.id\)/)
+  assert.doesNotMatch(route, /Cliente \*<select/)
   assert.doesNotMatch(route, /Depósito de salida/)
+  assert.match(route, /customerId: null, currency: 'USD'/)
 })
 
 test('compras mantiene un formulario simple sin descuentos ni gastos atribuibles', () => {
