@@ -20,6 +20,38 @@ const errorText = (e: unknown) => e instanceof Error ? e.message : 'Ocurrió un 
 const pretty = (v: unknown) => v == null || v === '' ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v)
 const localDate = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`
 
+
+type ExcelSheet = { name: string; rows: Row[] }
+function createXlsxBlob(sheets: ExcelSheet[]): Blob {
+  const enc = new TextEncoder()
+  const xml = (v: unknown) => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;')
+  const col = (n: number) => { let s=''; for(let x=n+1;x>0;x=Math.floor((x-1)/26)) s=String.fromCharCode(65+(x-1)%26)+s; return s }
+  const names=sheets.map((s,i)=>(s.name.replace(/[\\/?*:[\]]/g,' ').slice(0,25)||'Hoja')+(sheets.findIndex((v,j)=>v.name===s.name)!==i?'_'+(i+1):''))
+  const worksheets=sheets.map((sheet,i)=>{
+    const keys=[...new Set(sheet.rows.flatMap(r=>Object.keys(r)))]; const rows:string[]=[]
+    if(keys.length){
+      rows.push('<row r="1">'+keys.map((k,j)=>'<c r="'+col(j)+'1" t="inlineStr"><is><t xml:space="preserve">'+xml(k)+'</t></is></c>').join('')+'</row>')
+      sheet.rows.forEach((record,ri)=>{const rn=ri+2;const cells=keys.map((key,j)=>{const v=record[key],ref=col(j)+rn;if(typeof v==='number'&&Number.isFinite(v))return '<c r="'+ref+'"><v>'+v+'</v></c>';if(typeof v==='boolean')return '<c r="'+ref+'" t="b"><v>'+(v?'1':'0')+'</v></c>';const raw=v==null?'':typeof v==='object'?JSON.stringify(v):String(v);return '<c r="'+ref+'" t="inlineStr"><is><t xml:space="preserve">'+xml(raw)+'</t></is></c>'}).join('');rows.push('<row r="'+rn+'">'+cells+'</row>')})
+    } else rows.push('<row r="1"><c r="A1" t="inlineStr"><is><t>Sin registros</t></is></c></row>')
+    return {path:'xl/worksheets/sheet'+(i+1)+'.xml',content:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'+rows.join('')+'</sheetData></worksheet>'}
+  })
+  const workbookSheets=names.map((n,i)=>'<sheet name="'+xml(n.slice(0,31))+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')
+  const workbookRels=worksheets.map((_,i)=>'<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')
+  const overrides=worksheets.map(x=>'<Override PartName="/'+x.path+'" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')
+  const files=[
+    {path:'[Content_Types].xml',content:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+overrides+'</Types>'},
+    {path:'_rels/.rels',content:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
+    {path:'xl/workbook.xml',content:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+workbookSheets+'</sheets></workbook>'},
+    {path:'xl/_rels/workbook.xml.rels',content:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+workbookRels+'</Relationships>'},
+    ...worksheets
+  ]
+  const crc=(b:Uint8Array)=>{let c=0xffffffff;for(const x of b){c^=x;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0)}return(c^0xffffffff)>>>0}
+  const local:Uint8Array[]=[],central:Uint8Array[]=[];let offset=0
+  for(const file of files){const n=enc.encode(file.path),d=enc.encode(file.content),sum=crc(d);const l=new Uint8Array(30+n.length),lv=new DataView(l.buffer);lv.setUint32(0,0x04034b50,true);lv.setUint16(4,20,true);lv.setUint16(6,0x0800,true);lv.setUint32(14,sum,true);lv.setUint32(18,d.length,true);lv.setUint32(22,d.length,true);lv.setUint16(26,n.length,true);l.set(n,30);local.push(l,d);const c=new Uint8Array(46+n.length),cv=new DataView(c.buffer);cv.setUint32(0,0x02014b50,true);cv.setUint16(4,20,true);cv.setUint16(6,20,true);cv.setUint16(8,0x0800,true);cv.setUint32(16,sum,true);cv.setUint32(20,d.length,true);cv.setUint32(24,d.length,true);cv.setUint16(28,n.length,true);cv.setUint32(42,offset,true);c.set(n,46);central.push(c);offset+=l.length+d.length}
+  const centralSize=central.reduce((a,b)=>a+b.length,0),end=new Uint8Array(22),ev=new DataView(end.buffer);ev.setUint32(0,0x06054b50,true);ev.setUint16(8,files.length,true);ev.setUint16(10,files.length,true);ev.setUint32(12,centralSize,true);ev.setUint32(16,offset,true)
+  return new Blob([...local,...central,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})
+}
+
 export default function OperationsPage() {
   const [user, setUser] = useState<User | null>(null)
   const [ready, setReady] = useState(false)
@@ -709,38 +741,27 @@ export default function OperationsPage() {
       ['Clientes','jam_customers'],['Ventas','jam_sales'],['Detalle ventas','jam_sale_lines'],['Cobros ventas','jam_sale_payments'],['Cuentas por cobrar','jam_receivables'],['Abonos clientes','jam_customer_payments'],
       ['Cotizaciones','jam_quotes'],['Detalle cotizaciones','jam_quote_lines'],['Tasas BCV','jam_exchange_rates'],['Métodos de pago','jam_payment_methods'],['Cierres de caja','jam_daily_closings'],['Sesiones caja','jam_cash_sessions'],['Movimientos caja','jam_cash_movements'],['Documentos','jam_commercial_documents'],['Auditoría','jam_system_audit'],
     ] as const
-    const sheets: Array<{name:string; rows:Row[]}> = []
-    const warnings: string[] = []
+    const sheets: ExcelSheet[]=[]; const warnings:string[]=[]; const pageSize=1000; const excelMaxDataRows=1048575
     try {
-      for (const [label, table] of tables) {
-        const { data, error } = await db.from(table as never).select('*').limit(10000) as {data: unknown[] | null; error: {message:string} | null}
-        if (error) { warnings.push(label + ': ' + error.message); continue }
-        sheets.push({ name: label, rows: (data ?? []) as Row[] })
+      for(const [label,table] of tables){
+        const allRows:Row[]=[];let failed=false
+        for(let offset=0;offset<excelMaxDataRows;offset+=pageSize){
+          const to=Math.min(offset+pageSize-1,excelMaxDataRows-1)
+          const {data,error}=await db.from(table as never).select('*').range(offset,to) as {data:unknown[]|null;error:{message:string}|null}
+          if(error){warnings.push(label+': '+error.message);failed=true;break}
+          const batch=(data??[]) as Row[];allRows.push(...batch)
+          if(batch.length<pageSize)break
+          if(allRows.length>=excelMaxDataRows)warnings.push(label+': alcanzó el máximo de filas permitido por Excel.')
+        }
+        if(!failed)sheets.push({name:label,rows:allRows})
       }
-      if (!sheets.length) throw new Error('No se pudieron leer tablas para el informe. Revisa los permisos de tu usuario.')
-      if (warnings.length) sheets.push({name:'Avisos',rows:warnings.map(message=>({detalle:message}))})
-      const xmlEscape = (value: unknown) => String(value ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;')
-      const cell = (value: unknown) => {
-        const raw = value == null ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value)
-        const numeric = typeof value === 'number' || (typeof value === 'string' && raw.trim() !== '' && /^-?\d+(?:\.\d+)?$/.test(raw))
-        return '<Cell><Data ss:Type="' + (numeric ? 'Number' : 'String') + '">' + xmlEscape(raw) + '</Data></Cell>'
-      }
-      const sheetXml = sheets.map(sheet => {
-        const keys = [...new Set(sheet.rows.flatMap(row=>Object.keys(row)))]
-        const header = keys.length ? '<Row>' + keys.map(cell).join('') + '</Row>' : '<Row><Cell><Data ss:Type="String">Sin registros</Data></Cell></Row>'
-        const body = sheet.rows.map(row=>'<Row>'+keys.map(key=>cell(row[key])).join('')+'</Row>').join('')
-        const safeName = sheet.name.slice(0,31).replace(/[\\/?*:[\]]/g,' ')
-        return '<Worksheet ss:Name="' + xmlEscape(safeName) + '"><Table>' + header + body + '</Table></Worksheet>'
-      }).join('')
-      const workbook = '<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">' + sheetXml + '</Workbook>'
-      const blob = new Blob(['\\uFEFF', workbook], {type:'application/vnd.ms-excel;charset=utf-8'})
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url; link.download = 'Informe_Completo_Pinturas_JAM_' + localDate() + '.xls'
-      document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url)
-      setMessage('Informe Excel generado con ' + sheets.length + ' hojas.' + (warnings.length ? ' Algunas hojas no se pudieron leer; revisa la hoja Avisos.' : ''))
-    } catch (e) { setMessage(errorText(e)) }
-    finally { setExporting(false) }
+      if(!sheets.length)throw new Error('No se pudieron leer tablas para el informe. Revisa los permisos de tu usuario.')
+      if(warnings.length)sheets.push({name:'Avisos',rows:warnings.map(detalle=>({detalle}))})
+      const blob=createXlsxBlob(sheets),url=URL.createObjectURL(blob),link=document.createElement('a')
+      link.href=url;link.download='Informe_Completo_Pinturas_JAM_'+localDate()+'.xlsx'
+      document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000)
+      setMessage('Informe .xlsx real generado con '+sheets.length+' hojas y paginación completa.'+(warnings.length?' Algunas tablas presentan avisos; revisa la hoja Avisos.':''))
+    }catch(e){setMessage(errorText(e))}finally{setExporting(false)}
   }
 
   if (ready && user && bcvRequired) return <main className="grid min-h-screen place-items-center bg-[#f3f5f8] p-5"><section className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-xl"><p className="text-xs font-black tracking-[.2em] text-orange-600">PINTURAS JAM</p><h1 className="mt-2 text-2xl font-black text-[#172b4d]">Tasa BCV del día</h1><p className="mt-2 text-sm text-slate-600">Registra la tasa oficial antes de comenzar. Se aplicará a cotizaciones, ventas y cierres de caja.</p><label className="mt-5 block text-sm font-semibold">1 USD equivale a (Bs.)<input autoFocus inputMode="decimal" value={bcvInput} onChange={e=>setBcvInput(e.target.value)} placeholder="Ej. 250,00" className="mt-2 w-full rounded-xl border border-slate-300 px-4 py-4 text-2xl font-bold" /></label>{message && <p className="mt-3 text-sm text-red-600">{message}</p>}<button onClick={()=>void saveTodayRate()} disabled={busy} className="mt-5 w-full rounded-xl bg-orange-600 px-5 py-4 font-bold text-white disabled:opacity-50">{busy?'Guardando…':'Guardar tasa y entrar'}</button></section></main>
