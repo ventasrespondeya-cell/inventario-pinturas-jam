@@ -870,7 +870,7 @@ export default function OperationsPage() {
   return <main className="min-h-screen bg-[#f3f5f9] text-slate-900">
     <div className="mx-auto flex min-h-screen max-w-[1800px] flex-col md:flex-row">
       {mobileNavOpen && <button type="button" aria-label="Cerrar navegación" onClick={() => setMobileNavOpen(false)} className="fixed inset-0 z-20 bg-slate-950/45 md:hidden" />}
-      <aside className={`fixed inset-y-0 left-0 z-30 w-[280px] max-w-[86vw] -translate-x-full overflow-y-auto bg-[#10264b] px-4 py-5 text-white shadow-2xl transition-transform duration-200 md:sticky md:top-0 md:h-screen md:w-[258px] md:max-w-none md:translate-x-0 md:px-5 md:py-7 ${mobileNavOpen ? "translate-x-0" : ""}`}>
+      <aside className={`fixed inset-y-0 left-0 z-30 w-[280px] max-w-[86vw] overflow-y-auto bg-[#10264b] px-4 py-5 text-white shadow-2xl transition-transform duration-200 md:sticky md:top-0 md:h-screen md:w-[258px] md:max-w-none md:translate-x-0 md:px-5 md:py-7 ${mobileNavOpen ? "translate-x-0" : "-translate-x-full"}`}>
         <div className="mb-7 flex items-center gap-3 border-b border-white/10 px-1 pb-6">
           <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-2xl bg-white shadow-lg"><Image src="/pinturas-jam-logo.jpg" alt="Pinturas JAM" width={48} height={48} className="h-12 w-12 object-contain" /></div>
           <div><p className="text-[15px] font-extrabold tracking-wide">PINTURAS JAM</p><p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-blue-200">Gestión comercial</p></div>
