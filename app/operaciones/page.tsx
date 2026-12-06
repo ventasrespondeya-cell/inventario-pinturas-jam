@@ -17,6 +17,7 @@ type Section = 'Inicio' | 'Inventario' | 'Ventas' | 'Compras' | 'Cotizaciones' |
 const fixedCategoryNames = ['Galón', 'Cuñete', 'FlexiPack', 'Herramientas', 'Otros']
 type Row = Record<string, unknown>
 const sections: Section[] = ['Inicio', 'Inventario', 'Compras', 'Cotizaciones', 'Cuentas', 'Historial', 'Resumen del negocio']
+const sectionIcons: Record<Section, LucideIcon> = { Inicio: Home, Inventario: Boxes, Ventas: Wallet, Compras: ShoppingCart, Cotizaciones: FileText, Cuentas: Users, Historial: History, 'Resumen del negocio': BarChart3 }
 const errorText = (e: unknown) => e instanceof Error ? e.message : 'Ocurrió un error inesperado.'
 const pretty = (v: unknown) => v == null || v === '' ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v)
 const localDate = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`
