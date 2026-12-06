@@ -67,5 +67,5 @@ textarea { min-height: 96px; }
 .bg-orange-600 { background-color: var(--jam-brand); }
 .text-orange-600 { color: var(--jam-brand); }
 .border-orange-600 { border-color: var(--jam-brand); }
-.hover\\:bg-orange-700:hover { background-color: var(--jam-brand-hover); }
-.hover\\:text-orange-700:hover { color: var(--jam-brand-hover); }
+[class~="hover:bg-orange-700"]:hover { background-color: var(--jam-brand-hover); }
+[class~="hover:text-orange-700"]:hover { color: var(--jam-brand-hover); }
