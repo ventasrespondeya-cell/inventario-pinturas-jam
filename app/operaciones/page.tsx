@@ -1,7 +1,7 @@
 'use client'
 
 import Image from 'next/image'
-import { AlertTriangle, BarChart3, Boxes, CheckCircle2, ChevronRight, CircleX, FileText, History, Home, LogOut, Menu, Package, Plus, RefreshCw, Settings, ShoppingCart, Users, Wallet, type LucideIcon } from 'lucide-react'
+import { AlertTriangle, BarChart3, Boxes, CheckCircle2, ChevronRight, CircleX, FileText, History, Home, LogOut, Menu, Package, RefreshCw, Settings, ShoppingCart, Users, Wallet, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { createClient } from '@/lib/supabase/client'
@@ -948,7 +948,7 @@ export default function OperationsPage() {
       {inventoryView === 'products' && <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">Gestión de productos</h2>
-          <button type="button" onClick={() => setProductFormOpen(v => !v)} className="inline-flex items-center gap-2 rounded-xl bg-[#172b4d] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#213d67]">{productFormOpen ? 'Cerrar formulario' : <><Plus className="h-4 w-4" aria-hidden="true" /> Agregar producto</>}</button>
+          <button type="button" onClick={() => setProductFormOpen(v => !v)} className="inline-flex items-center gap-2 rounded-xl bg-[#172b4d] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#213d67]">{productFormOpen ? 'Cerrar formulario' : '+ Agregar producto'}</button>
         </div>
         {productFormOpen && <form onSubmit={createProduct} className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 md:grid-cols-3">
           <label className="text-sm font-semibold text-slate-700">Nombre del producto *<input required maxLength={160} value={productName} onChange={e=>setProductName(e.target.value)} className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-3 font-normal" placeholder="Ej. Cuñete de pintura" /></label>
