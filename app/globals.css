@@ -75,3 +75,10 @@ table { font-variant-numeric: tabular-nums; }
 thead th { padding: .75rem .875rem; background: #f8fafc; color: #64748b; font-size: .7rem; font-weight: 700; letter-spacing: .025em; }
 tbody td { padding: .75rem .875rem; color: #334155; }
 tbody tr:last-child td { border-bottom-color: transparent; }
+
+/* Coherencia de marca y superficies para Operaciones, Caja y Administración. */
+.bg-orange-500 { background-color: var(--jam-brand); }
+.text-orange-500 { color: var(--jam-brand); }
+[class~="hover:bg-orange-600"]:hover { background-color: var(--jam-brand-hover); }
+[class*="rounded-2xl"][class*="border-slate-200"][class*="bg-white"] { border-color: var(--jam-border); box-shadow: 0 12px 32px -28px rgba(15, 35, 70, .58); }
+[class*="rounded-xl"][class*="border-slate-200"][class*="bg-white"] { border-color: var(--jam-border); }
