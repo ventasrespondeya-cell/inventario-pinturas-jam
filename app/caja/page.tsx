@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { CatalogService } from '@/lib/modules/inventory/supabase'
+import { downloadCashClosingExcel } from '@/lib/caja/export-excel'
 
 type Line = { id: string; product_id?: string; quantity: string; description: string; mobile: string; pos: string; cash: string; usdt: string; zelle: string; binance: string }
 type Closing = { id: string; closing_date: string; closing_number: number; cashier_name: string; cash_currency: 'USD' | 'VES'; opening_fund: number; withdrawals: number; lines: Line[]; total_mobile: number; total_pos: number; total_cash: number; total_usdt: number; total_zelle: number; total_binance: number; bcv_rate: number; notes: string | null; status: 'draft' | 'closed'; inventory_applied_at?: string | null; modified_at?: string | null; modification_count?: number; modified_by?: string | null }
@@ -124,7 +125,12 @@ export default function CashPage() {
       setClosing(saved)
       setEditingClosed(false)
       setEditReason('')
-      setMessage(editingClosed ? 'Modificación guardada. El inventario se ajustó solo por la diferencia.' : finalize ? 'Cierre finalizado. El inventario se descontó correctamente.' : 'Borrador guardado. Puedes seguir editándolo.')
+      if (finalize) {
+        downloadCashClosingExcel(saved)
+        setMessage((editingClosed ? 'Modificación guardada. El inventario se ajustó solo por la diferencia.' : 'Cierre finalizado. El inventario se descontó correctamente.') + ' Se descargó automáticamente el Excel del cierre.')
+      } else {
+        setMessage('Borrador guardado. Puedes seguir editándolo.')
+      }
       const { data: latestHistory, error: historyError } = await db.rpc('jam_daily_closing_list', { p_limit: 40 })
       if (!historyError) setHistory((latestHistory ?? []) as Closing[])
     } catch (e) {
@@ -261,10 +267,13 @@ export default function CashPage() {
 
         <section className="no-print mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-5"><div><p className="text-[10px] font-black uppercase tracking-[.2em] text-orange-600">Archivo</p><h2 className="mt-1 text-xl font-black">Historial de cierres</h2></div><span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-black text-slate-600">{history.length} registros</span></div>
-          <div className="divide-y divide-slate-100">{history.map(item => <button key={item.id} onClick={() => view(item)} className={'flex w-full flex-wrap items-center justify-between gap-3 px-5 py-4 text-left transition hover:bg-slate-50 ' + (closing?.id === item.id ? 'bg-orange-50/70' : '')}>
-            <span className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-slate-100 text-xs font-black text-slate-700">#{String(item.closing_number).padStart(3, '0')}</span><span><strong className="block text-sm text-slate-900">{dateLabel(item.closing_date)}</strong><span className="mt-0.5 block text-xs text-slate-500">{item.cashier_name}{item.modified_at ? ' · Modificado ' + new Date(item.modified_at).toLocaleString('es-VE') : ''}</span></span></span>
-            <span className="flex flex-wrap items-center gap-3"><span className="text-xs font-semibold text-slate-500">Móvil {money(num(item.total_mobile))} · $ {money(num(item.total_cash),'USD')} · USDT {money(num(item.total_usdt),'USDT')} · Zelle {money(num(item.total_zelle),'USD')} · Binance {money(num(item.total_binance),'USD')}</span><span className={'rounded-full px-2.5 py-1 text-[10px] font-black uppercase ' + (item.status === 'closed' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700')}>{item.status === 'closed' ? (Number(item.modification_count ?? 0) > 0 ? 'Cerrado · Modificado' : 'Cerrado') : 'Borrador'}</span></span>
-          </button>)}</div>
+          <div className="divide-y divide-slate-100">{history.map(item => <div key={item.id} className={'flex flex-wrap items-center justify-between gap-3 px-5 py-4 transition hover:bg-slate-50 ' + (closing?.id === item.id ? 'bg-orange-50/70' : '')}>
+            <button onClick={() => view(item)} className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3 text-left">
+              <span className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-slate-100 text-xs font-black text-slate-700">#{String(item.closing_number).padStart(3, '0')}</span><span><strong className="block text-sm text-slate-900">{dateLabel(item.closing_date)}</strong><span className="mt-0.5 block text-xs text-slate-500">{item.cashier_name}{item.modified_at ? ' · Modificado ' + new Date(item.modified_at).toLocaleString('es-VE') : ''}</span></span></span>
+              <span className="flex flex-wrap items-center gap-3"><span className="text-xs font-semibold text-slate-500">Móvil {money(num(item.total_mobile))} · $ {money(num(item.total_cash),'USD')} · USDT {money(num(item.total_usdt),'USDT')} · Zelle {money(num(item.total_zelle),'USD')} · Binance {money(num(item.total_binance),'USD')}</span><span className={'rounded-full px-2.5 py-1 text-[10px] font-black uppercase ' + (item.status === 'closed' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700')}>{item.status === 'closed' ? (Number(item.modification_count ?? 0) > 0 ? 'Cerrado · Modificado' : 'Cerrado') : 'Borrador'}</span></span>
+            </button>
+            <button onClick={() => downloadCashClosingExcel(item)} title="Descargar este cierre en Excel" className="shrink-0 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-black text-emerald-800 transition hover:bg-emerald-100">↓ Excel</button>
+          </div>)}</div>
           {!history.length && <p className="px-5 py-10 text-center text-sm text-slate-500">Todavía no hay cierres guardados.</p>}
         </section>
       </div>
