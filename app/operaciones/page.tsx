@@ -1,7 +1,7 @@
 'use client'
 
 import Image from 'next/image'
-import { BarChart3, Boxes, ChevronRight, FileText, History, Home, LogOut, RefreshCw, Settings, ShoppingCart, Users, Wallet, type LucideIcon } from 'lucide-react'
+import { BarChart3, Boxes, ChevronRight, FileText, History, Home, LogOut, Menu, RefreshCw, Settings, ShoppingCart, Users, Wallet, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { createClient } from '@/lib/supabase/client'
@@ -58,6 +58,7 @@ export default function OperationsPage() {
   const [user, setUser] = useState<User | null>(null)
   const [ready, setReady] = useState(false)
   const [section, setSection] = useState<Section>('Inicio')
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [rows, setRows] = useState<Row[]>([])
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -868,14 +869,15 @@ export default function OperationsPage() {
 
   return <main className="min-h-screen bg-[#f3f5f9] text-slate-900">
     <div className="mx-auto flex min-h-screen max-w-[1800px] flex-col md:flex-row">
-      <aside className="relative z-20 w-full shrink-0 bg-[#10264b] px-4 py-4 text-white shadow-xl md:sticky md:top-0 md:h-screen md:w-[258px] md:px-5 md:py-7">
+      {mobileNavOpen && <button type="button" aria-label="Cerrar navegación" onClick={() => setMobileNavOpen(false)} className="fixed inset-0 z-20 bg-slate-950/45 md:hidden" />}
+      <aside className={`fixed inset-y-0 left-0 z-30 w-[280px] max-w-[86vw] -translate-x-full overflow-y-auto bg-[#10264b] px-4 py-5 text-white shadow-2xl transition-transform duration-200 md:sticky md:top-0 md:h-screen md:w-[258px] md:max-w-none md:translate-x-0 md:px-5 md:py-7 ${mobileNavOpen ? "translate-x-0" : ""}`}>
         <div className="mb-7 flex items-center gap-3 border-b border-white/10 px-1 pb-6">
           <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-2xl bg-white shadow-lg"><Image src="/pinturas-jam-logo.jpg" alt="Pinturas JAM" width={48} height={48} className="h-12 w-12 object-contain" /></div>
           <div><p className="text-[15px] font-extrabold tracking-wide">PINTURAS JAM</p><p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-blue-200">Gestión comercial</p></div>
         </div>
         <p className="mb-3 px-2 text-[10px] font-bold uppercase tracking-[0.2em] text-blue-300/70">Espacio de trabajo</p>
         <nav aria-label="Navegación principal" className="grid grid-cols-2 gap-2 pb-1 sm:grid-cols-3 md:flex md:flex-col md:gap-1.5 md:overflow-visible">
-          {sections.map((item) => { const Icon = sectionIcons[item]; return <button key={item} type="button" onClick={() => { setSection(item); setSearch(''); setSelectedCategory('') }} aria-current={section === item ? 'page' : undefined} className={`group flex min-w-0 items-center gap-2.5 rounded-xl px-2.5 py-3 text-left text-[12px] font-semibold transition-all duration-200 sm:px-3 sm:text-[13px] md:w-full ${section === item ? 'bg-[#f28b24] text-white shadow-lg shadow-orange-950/25' : 'text-blue-100/85 hover:bg-white/10 hover:text-white'}`}><span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${section === item ? 'bg-white/15' : 'bg-white/5 group-hover:bg-white/10'}`}><Icon className="h-[17px] w-[17px]" aria-hidden="true" /></span><span className="min-w-0 break-words leading-tight">{item === 'Resumen del negocio' ? 'Reportes' : item}</span>{section === item && <span className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-white" />}</button>})}
+          {sections.map((item) => { const Icon = sectionIcons[item]; return <button key={item} type="button" onClick={() => { setSection(item); setSearch(''); setSelectedCategory(''); setMobileNavOpen(false) }} aria-current={section === item ? 'page' : undefined} className={`group flex min-w-0 items-center gap-2.5 rounded-xl px-2.5 py-3 text-left text-[12px] font-semibold transition-all duration-200 sm:px-3 sm:text-[13px] md:w-full ${section === item ? 'bg-[#f28b24] text-white shadow-lg shadow-orange-950/25' : 'text-blue-100/85 hover:bg-white/10 hover:text-white'}`}><span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${section === item ? 'bg-white/15' : 'bg-white/5 group-hover:bg-white/10'}`}><Icon className="h-[17px] w-[17px]" aria-hidden="true" /></span><span className="min-w-0 break-words leading-tight">{item === 'Resumen del negocio' ? 'Reportes' : item}</span>{section === item && <span className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-white" />}</button>})}
         </nav>
         <a href="/caja" className="mt-3 flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-3 py-3 text-sm font-semibold text-blue-100 transition hover:border-orange-400/60 hover:bg-white/10 hover:text-white">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-lg">＄</span>
@@ -886,7 +888,8 @@ export default function OperationsPage() {
       </aside>
       <div className="min-w-0 flex-1">
         <header className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200/80 bg-white/90 px-4 py-4 backdrop-blur-xl sm:px-7 lg:px-10">
-          <div><div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400"><span>Panel de control</span><span className="text-orange-500">/</span><span className="text-orange-600">Operaciones</span></div><h1 className="mt-1 text-[22px] font-extrabold tracking-tight text-[#10264b] sm:text-[26px]">{section === 'Resumen del negocio' ? 'Reportes' : section}</h1><p className="mt-0.5 text-xs text-slate-500">{section === 'Inicio' ? 'Accesos directos a las tareas de cada día' : section === 'Inventario' ? 'Control de productos y existencias' : section === 'Ventas' ? 'Registra ventas y consulta operaciones' : section === 'Compras' ? 'Registra mercancía recibida' : section === 'Cotizaciones' ? 'Prepara cotizaciones para tus clientes' : section === 'Cuentas' ? 'Consulta saldos, cobros y pagos' : 'Consulta los resultados del negocio'}</p></div>
+          <button type="button" aria-label="Abrir navegación" onClick={() => setMobileNavOpen(true)} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-[#10264b] shadow-sm md:hidden"><Menu className="h-5 w-5" aria-hidden="true" /></button>
+          <div className="min-w-0 flex-1"><div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400"><span>Panel de control</span><span className="text-orange-500">/</span><span className="text-orange-600">Operaciones</span></div><h1 className="mt-1 text-[22px] font-extrabold tracking-tight text-[#10264b] sm:text-[26px]">{section === 'Resumen del negocio' ? 'Reportes' : section}</h1><p className="mt-0.5 text-xs text-slate-500">{section === 'Inicio' ? 'Accesos directos a las tareas de cada día' : section === 'Inventario' ? 'Control de productos y existencias' : section === 'Ventas' ? 'Registra ventas y consulta operaciones' : section === 'Compras' ? 'Registra mercancía recibida' : section === 'Cotizaciones' ? 'Prepara cotizaciones para tus clientes' : section === 'Cuentas' ? 'Consulta saldos, cobros y pagos' : 'Consulta los resultados del negocio'}</p></div>
           <div className="flex items-center gap-2 sm:gap-3"><div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 sm:flex"><span className="h-2 w-2 rounded-full bg-emerald-500" /><span className="max-w-[170px] truncate text-[11px] font-medium text-slate-600">{user.email ?? user.id}</span></div><button onClick={() => void load()} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50"><RefreshCw className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">Actualizar</span></button><button onClick={() => void signOut()} className="inline-flex items-center gap-2 rounded-xl bg-[#10264b] px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-950/15 transition hover:bg-[#1b3a6b]"><LogOut className="h-4 w-4" aria-hidden="true" /><span>Salir</span></button></div>
         </header>
         <div className="min-w-0 flex-1 p-4 sm:p-6 lg:px-9 lg:py-7">
