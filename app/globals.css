@@ -30,3 +30,48 @@ button { cursor: pointer; }
 select, input, textarea { max-width: 100%; }
 select { min-height: 44px; }
 @media (max-width: 720px) { select, input, textarea { font-size: 16px; } }
+
+
+/* PINTURAS JAM · sistema visual compartido (fase 3) */
+:root {
+  --jam-brand: #f28b24;
+  --jam-brand-hover: #e87916;
+  --jam-navy: #10264b;
+  --jam-ink: #172b4d;
+  --jam-muted: #64748b;
+  --jam-border: #e2e8f0;
+  --jam-surface: #ffffff;
+  --jam-canvas: #f3f5f9;
+  --jam-success: #15803d;
+  --jam-danger: #b91c1c;
+  --jam-focus: rgba(242, 139, 36, .28);
+}
+html { color-scheme: light; scroll-behavior: smooth; }
+body { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+button:not(:disabled) { transition-property: color, background-color, border-color, box-shadow, transform; transition-duration: 160ms; }
+button:disabled { cursor: not-allowed; }
+:where(button, a, input, select, textarea):focus-visible { outline: 3px solid var(--jam-focus); outline-offset: 2px; }
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), select, textarea) { min-height: 44px; }
+textarea { min-height: 96px; }
+::selection { color: #10264b; background: #fed7aa; }
+@media (hover: hover) and (pointer: fine) {
+  table tbody tr:hover td { background-color: #fff8f1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+/* El naranja de marca se mantiene idéntico en botones y acciones de todos los módulos. */
+.bg-orange-600 { background-color: var(--jam-brand); }
+.text-orange-600 { color: var(--jam-brand); }
+.border-orange-600 { border-color: var(--jam-brand); }
+[class~="hover:bg-orange-700"]:hover { background-color: var(--jam-brand-hover); }
+[class~="hover:text-orange-700"]:hover { color: var(--jam-brand-hover); }
+
+/* Tablas ERP: jerarquía compacta, legibilidad financiera y alineación consistente. */
+table { font-variant-numeric: tabular-nums; }
+thead th { padding: .75rem .875rem; background: #f8fafc; color: #64748b; font-size: .7rem; font-weight: 700; letter-spacing: .025em; }
+tbody td { padding: .75rem .875rem; color: #334155; }
+tbody tr:last-child td { border-bottom-color: transparent; }
