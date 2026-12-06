@@ -69,3 +69,9 @@ textarea { min-height: 96px; }
 .border-orange-600 { border-color: var(--jam-brand); }
 [class~="hover:bg-orange-700"]:hover { background-color: var(--jam-brand-hover); }
 [class~="hover:text-orange-700"]:hover { color: var(--jam-brand-hover); }
+
+/* Tablas ERP: jerarquía compacta, legibilidad financiera y alineación consistente. */
+table { font-variant-numeric: tabular-nums; }
+thead th { padding: .75rem .875rem; background: #f8fafc; color: #64748b; font-size: .7rem; font-weight: 700; letter-spacing: .025em; }
+tbody td { padding: .75rem .875rem; color: #334155; }
+tbody tr:last-child td { border-bottom-color: transparent; }
