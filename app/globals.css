@@ -62,3 +62,10 @@ textarea { min-height: 96px; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* El naranja de marca se mantiene idéntico en botones y acciones de todos los módulos. */
+.bg-orange-600 { background-color: var(--jam-brand); }
+.text-orange-600 { color: var(--jam-brand); }
+.border-orange-600 { border-color: var(--jam-brand); }
+.hover\\:bg-orange-700:hover { background-color: var(--jam-brand-hover); }
+.hover\\:text-orange-700:hover { color: var(--jam-brand-hover); }
